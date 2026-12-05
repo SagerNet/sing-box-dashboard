@@ -477,6 +477,10 @@ export class DaemonApi {
   async tailscaleLogout(endpointTag: string): Promise<void> {
     await this.client.tailscaleLogout({ endpointTag });
   }
+
+  async tailscaleReauthenticate(endpointTag: string): Promise<void> {
+    await this.client.tailscaleReauthenticate({ endpointTag });
+  }
 }
 
 function withLanguageHeader(transport: Transport, language: string): Transport {

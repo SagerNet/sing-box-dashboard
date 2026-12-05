@@ -39,6 +39,7 @@ const ICONS = {
   qr_code: "filled",
   stop: "filled",
   logout: "filled",
+  key: "filled",
   warning_amber: "outlined",
   power_settings_new: "filled",
   computer: "filled",
