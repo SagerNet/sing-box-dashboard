@@ -51,6 +51,7 @@ export function TailscaleEndpointView(props: { tag: string }) {
   const [authQROpen, setAuthQROpen] = useState(false);
   const ssh = useTailscaleSSH(props.tag);
   const taildropSupported = useSupportsCapability("taildrop");
+  const reauthenticateSupported = useSupportsCapability("tailscaleReauthenticate");
   const taildrop = useTaildropSend(props.tag);
   const taildropSessions = useTaildropSendSessions(api, props.tag);
   const taildropSending = taildropSessions.length > 0;
@@ -156,6 +157,11 @@ export function TailscaleEndpointView(props: { tag: string }) {
             onShowSelf={() => setPeerDetail("self")}
             onOpenExitPicker={() => setExitPickerOpen(true)}
             onOpenAuthQR={() => setAuthQROpen(true)}
+            onReauthenticate={
+              reauthenticateSupported
+                ? () => void api.tailscaleReauthenticate(props.tag).catch(showError)
+                : undefined
+            }
             onOpenTaildrop={() => navigate(taildropPath(props.tag))}
           />
           {running && allPeers.length > 0 && (
@@ -208,6 +214,7 @@ function StatusCard(props: {
   onShowSelf: () => void;
   onOpenExitPicker: () => void;
   onOpenAuthQR: () => void;
+  onReauthenticate?: () => void;
   onOpenTaildrop: () => void;
 }) {
   const { t } = useI18n();
@@ -278,6 +285,12 @@ function StatusCard(props: {
               />
             </>
           )}
+          {props.onReauthenticate &&
+            endpoint.backendState === "NeedsLogin" &&
+            endpoint.authURL === "" &&
+            !endpoint.keyAuth && (
+              <NavLine icon="key" label={t("Reauthenticate")} onClick={props.onReauthenticate} />
+            )}
         </NavLines>
       </Card>
     </div>
@@ -434,20 +447,33 @@ function PeerDetailBody(props: {
   const ipv6 = peer.tailscaleIPs.find((address) => address.includes(":"));
   const sshAvailable = !props.isSelf && peer.online && peer.sshHostKeys.length > 0;
   const sshRemembered = loadSSHPrefs()[peer.stableID]?.remember ?? false;
-  const canLogout = props.isSelf && !props.endpoint.keyAuth;
+  const interactiveAuth = props.isSelf && !props.endpoint.keyAuth;
+  const reauthenticateSupported = useSupportsCapability("tailscaleReauthenticate");
   const [confirmingLogout, setConfirmingLogout] = useState(false);
 
   return (
     <>
-      {props.isSelf && (props.endpoint.networkName !== "" || canLogout) && (
+      {props.isSelf && (props.endpoint.networkName !== "" || interactiveAuth) && (
         <>
           {props.endpoint.networkName !== "" && (
             <DetailSection title={t("Network")}>
               <DataLine label={t("Network")} value={props.endpoint.networkName} />
             </DetailSection>
           )}
-          {canLogout && (
+          {interactiveAuth && (
             <div className="row-actions" style={{ marginTop: 10 }}>
+              {reauthenticateSupported && (
+                <Button
+                  size="small"
+                  onClick={() => {
+                    void api.tailscaleReauthenticate(props.endpoint.endpointTag).catch(showError);
+                    props.onClose();
+                  }}
+                >
+                  <Icon name="key" size={13} />
+                  {t("Reauthenticate")}
+                </Button>
+              )}
               <Button variant="danger" size="small" onClick={() => setConfirmingLogout(true)}>
                 <Icon name="logout" size={13} />
                 {t("Log out")}
