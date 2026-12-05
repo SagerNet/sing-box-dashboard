@@ -242,6 +242,7 @@ export const TRANSLATIONS = {
   "Expired": { "zh-Hans": "已过期", "zh-Hant": "已過期", "fa": "منقضی شده", "ru": "Истёк" },
   "Expires {time}": { "zh-Hans": "{time}过期", "zh-Hant": "{time}過期", "fa": "انقضا {time}", "ru": "Истекает {time}" },
   "Log out": { "zh-Hans": "登出", "zh-Hant": "登出", "fa": "خروج از حساب", "ru": "Выйти" },
+  "Reauthenticate": { "zh-Hans": "重新认证", "zh-Hant": "重新認證", "fa": "احراز هویت مجدد", "ru": "Повторить авторизацию" },
   "Log out from this Tailscale network?": { "zh-Hans": "从此 Tailscale 网络登出？", "zh-Hant": "從此 Tailscale 網絡登出？", "fa": "از این شبکه Tailscale خارج می‌شوید؟", "ru": "Выйти из этой сети Tailscale?" },
   "Addresses": { "zh-Hans": "地址", "zh-Hant": "地址", "fa": "آدرس‌ها", "ru": "Адреса" },
   "Hostname": { "zh-Hans": "主机名", "zh-Hant": "主機名稱", "fa": "نام میزبان", "ru": "Имя хоста" },
