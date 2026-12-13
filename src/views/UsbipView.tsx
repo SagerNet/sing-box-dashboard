@@ -76,7 +76,7 @@ export function UsbipView(props: { tag: string }) {
     <div className="page">
       <ToolsPageHeader
         title={title}
-        actions={server && provider.available ? <AddDeviceMenu provider={provider} /> : undefined}
+        actions={server && !server.readOnly && provider.available ? <AddDeviceMenu provider={provider} /> : undefined}
       />
       <StreamStates
         snapshot={usbip}
@@ -87,7 +87,7 @@ export function UsbipView(props: { tag: string }) {
       />
       {server && (
         <div className="settings-stack">
-          <DevicesSection provider={provider} rows={rows} onOpen={setDetailKey} />
+          <DevicesSection provider={server.readOnly ? undefined : provider} rows={rows} onOpen={setDetailKey} />
         </div>
       )}
       {detail}
@@ -151,13 +151,14 @@ const BACKEND_LABEL: Partial<Record<USBBackend, string>> = {
 
 function mergeDeviceRows(server: USBIPServerStatus, provider: UsbipProvider, t: Translate): DeviceRow[] {
   const providedByBusId = new Map<string, ProvidedDevice>();
-  for (const device of provider.devices) {
+  const providedDevices = server.readOnly ? [] : provider.devices;
+  for (const device of providedDevices) {
     if (device.state === "ready" && device.busId) {
       providedByBusId.set(device.busId, device);
     }
   }
   const matched = new Set<string>();
-  const detachedBusIds = new Set(provider.detachedBusIds);
+  const detachedBusIds = new Set(server.readOnly ? [] : provider.detachedBusIds);
 
   const rows: DeviceRow[] = [];
   for (const device of server.devices) {
@@ -184,7 +185,7 @@ function mergeDeviceRows(server: USBIPServerStatus, provider: UsbipProvider, t: 
     });
   }
 
-  for (const device of provider.devices) {
+  for (const device of providedDevices) {
     if (matched.has(device.deviceId)) {
       continue;
     }
@@ -207,7 +208,7 @@ function DevicesSection({
   rows,
   onOpen,
 }: {
-  provider: UsbipProvider;
+  provider?: UsbipProvider;
   rows: DeviceRow[];
   onOpen: (key: string) => void;
 }) {
@@ -217,7 +218,7 @@ function DevicesSection({
     <div>
       <div className="list-section-title">{t("Devices")}</div>
       <div className="nav-list">
-        {provider.endError && (
+        {provider?.endError && (
           <div className="banner error">
             <Icon name="warning_amber" />
             <div>{provider.endError}</div>
@@ -225,7 +226,7 @@ function DevicesSection({
         )}
         {rows.length === 0 ? (
           <EmptyState icon="usb">
-            {provider.available
+            {provider?.available
               ? t("Pick a USB device to share it through this usbip-server.")
               : t("No devices shared yet.")}
           </EmptyState>
@@ -233,7 +234,7 @@ function DevicesSection({
           rows.map((row) => <DeviceItem key={row.key} row={row} onOpen={onOpen} />)
         )}
       </div>
-      {!provider.available && (
+      {provider && !provider.available && (
         <div className="hint" style={{ padding: "8px 4px 0" }}>
           {provider.reason === "insecure"
             ? t("WebUSB requires a secure context. Open the dashboard via localhost or over HTTPS.")
