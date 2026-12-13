@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
 import { proxyDisplayType, urlTestDelayTone } from "../api/format";
 import { useStream } from "../api/stream";
@@ -43,6 +43,27 @@ function GroupCard(props: { group: Group }) {
   const [testing, setTesting] = useState(false);
   const [expanded, setExpandOverride] = usePendingValue(group.isExpand);
   const [selected, setPendingSelection] = usePendingValue(group.selected);
+  const itemsPanel = useRef<HTMLDivElement>(null);
+  const [itemsMounted, setItemsMounted] = useState(expanded);
+  if (expanded && !itemsMounted) {
+    setItemsMounted(true);
+  }
+
+  useLayoutEffect(() => {
+    if (expanded || !itemsMounted || !itemsPanel.current) {
+      return;
+    }
+    let cancelled = false;
+    const transitions = itemsPanel.current.getAnimations();
+    void Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
+      if (!cancelled) {
+        setItemsMounted(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [expanded, itemsMounted]);
 
   const toggleExpand = () => {
     const next = !expanded;
@@ -70,7 +91,7 @@ function GroupCard(props: { group: Group }) {
   };
 
   return (
-    <div className={cx(styles.groupCard, expanded && styles.expanded)}>
+    <div className={cx(styles.groupCard, itemsMounted && styles.expanded)}>
       <Card
         title={
           <>
@@ -97,23 +118,12 @@ function GroupCard(props: { group: Group }) {
               aria-expanded={expanded}
               onClick={toggleExpand}
             >
-              <Icon name={expanded ? "expand_less" : "expand_more"} />
+              <Icon name="expand_more" />
             </IconButton>
           </>
         }
       >
-        {expanded ? (
-          <div className={styles.groupItems}>
-            {group.items.map((item) => (
-              <GroupItemCard
-                key={item.tag}
-                item={item}
-                selected={item.tag === selected}
-                onSelect={() => selectItem(item)}
-              />
-            ))}
-          </div>
-        ) : (
+        <div className={styles.groupPanel} inert={expanded}>
           <button
             type="button"
             className={styles.groupDots}
@@ -131,7 +141,19 @@ function GroupCard(props: { group: Group }) {
               );
             })}
           </button>
-        )}
+        </div>
+        <div ref={itemsPanel} className={styles.groupPanel} inert={!expanded}>
+          <div className={styles.groupItems}>
+            {itemsMounted && group.items.map((item) => (
+              <GroupItemCard
+                key={item.tag}
+                item={item}
+                selected={item.tag === selected}
+                onSelect={() => selectItem(item)}
+              />
+            ))}
+          </div>
+        </div>
       </Card>
     </div>
   );

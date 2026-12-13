@@ -27,8 +27,37 @@
   content: "";
 }
 
+.group-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+
 .group-test {
   z-index: var(--z-sticky-header);
+}
+
+.group-panel {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+
+.group-panel[inert] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+}
+
+.group-panel > * {
+  min-height: 0;
+  overflow: clip;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .group-panel {
+    transition: grid-template-rows 250ms ease-in-out, opacity 250ms ease-in-out;
+  }
+
+  .group-toggle svg {
+    transition: transform 250ms ease-in-out;
+  }
 }
 
 .group-items {
