@@ -83,11 +83,18 @@ function GroupCard(props: { group: Group }) {
         actions={
           <>
             <Badge>{group.items.length}</Badge>
-            <IconButton title={t("URL test")} onClick={runURLTest} disabled={testing}>
+            <IconButton
+              className={styles.groupTest}
+              title={t("URL test")}
+              onClick={runURLTest}
+              disabled={testing}
+            >
               {testing ? <Spinner /> : <Icon name="speed" />}
             </IconButton>
             <IconButton
+              className={styles.groupToggle}
               title={expanded ? t("Collapse") : t("Expand")}
+              aria-expanded={expanded}
               onClick={toggleExpand}
             >
               <Icon name={expanded ? "expand_less" : "expand_more"} />
@@ -107,7 +114,12 @@ function GroupCard(props: { group: Group }) {
             ))}
           </div>
         ) : (
-          <div className={styles.groupDots}>
+          <button
+            type="button"
+            className={styles.groupDots}
+            aria-label={t("Expand")}
+            onClick={toggleExpand}
+          >
             {group.items.map((item) => {
               const tone = item.urlTestDelay > 0 ? urlTestDelayTone(item.urlTestDelay) : "";
               return (
@@ -118,7 +130,7 @@ function GroupCard(props: { group: Group }) {
                 />
               );
             })}
-          </div>
+          </button>
         )}
       </Card>
     </div>

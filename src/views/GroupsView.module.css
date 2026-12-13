@@ -7,15 +7,27 @@
 }
 
 .group-card :global(.card-header) {
+  position: relative;
   padding: var(--space-20) var(--space-20) var(--space-12);
   margin: calc(-1 * var(--space-20)) calc(-1 * var(--space-20)) 0;
   background: var(--card);
   border-radius: var(--radius-card) var(--radius-card) 0 0;
+  isolation: isolate;
 }
 
 .group-card.expanded :global(.card-header) {
   position: sticky;
   top: 0;
+  z-index: var(--z-sticky-header);
+}
+
+.group-toggle::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.group-test {
   z-index: var(--z-sticky-header);
 }
 
@@ -91,7 +103,11 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-4);
-  margin-top: 0;
+  width: 100%;
+  padding: 0;
+  cursor: pointer;
+  background: transparent;
+  border: 0;
 }
 
 .group-dot {
