@@ -164,9 +164,12 @@ function GroupItemCard(props: { item: GroupItem; selected: boolean; onSelect: ()
   const { t } = useI18n();
   const item = props.item;
   const menu = useContextMenu(
-    <MenuItem icon="speed" onSelect={() => api.urlTest(item.tag).catch(showError)}>
-      {t("URL test")}
-    </MenuItem>,
+    <>
+      <div className={styles.itemMenuTag}>{item.tag}</div>
+      <MenuItem icon="speed" onSelect={() => api.urlTest(item.tag).catch(showError)}>
+        {t("URL test")}
+      </MenuItem>
+    </>,
   );
 
   return (
@@ -174,6 +177,7 @@ function GroupItemCard(props: { item: GroupItem; selected: boolean; onSelect: ()
       <button
         type="button"
         className={cx(styles.groupItem, props.selected && styles.selected)}
+        title={item.tag}
         onClick={props.onSelect}
         {...menu.triggerProps}
       >

@@ -96,6 +96,16 @@
   composes: text-headline from global;
 }
 
+.item-menu-tag {
+  max-width: min(320px, 80vw);
+  max-height: 50vh;
+  padding: var(--space-6) var(--space-8);
+  overflow-y: auto;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  overflow-wrap: anywhere;
+}
+
 .group-item .item-tag {
   overflow: hidden;
   text-overflow: ellipsis;
