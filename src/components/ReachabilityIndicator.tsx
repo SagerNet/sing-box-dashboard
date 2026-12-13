@@ -52,8 +52,8 @@ export function useServerReachability(url: string, secret: string): Reachability
             return;
           }
           const message = controller.signal.aborted
-            ? t("Connection timed out after {seconds} seconds", {
-                seconds: PROBE_TIMEOUT_MS / 1000,
+            ? t("Connection timed out after {count} seconds", {
+                count: PROBE_TIMEOUT_MS / 1000,
               })
             : probeError instanceof Error
               ? probeError.message
