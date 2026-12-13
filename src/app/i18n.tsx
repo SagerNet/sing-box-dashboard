@@ -10,7 +10,8 @@ import {
 
 import { Select } from "../components/ui";
 import { watchStoredValues } from "../lib/storage";
-import { LANGUAGES, TRANSLATIONS, type Language, type MessageKey, type PluralForms } from "./translations";
+import en from "./locales/en";
+import { LANGUAGES, RTL_LANGUAGES, type Dictionary, type Language, type MessageKey } from "./translations";
 import {
   detectSystemLanguage,
   loadLanguagePreference,
@@ -24,10 +25,20 @@ export type { Language, MessageKey };
 export type TranslateParams = Record<string, string | number>;
 export type Translate = (key: MessageKey, params?: TranslateParams) => string;
 
+const dictionaryLoaders = import.meta.glob<Dictionary>(["./locales/*.ts", "!./locales/en.ts"], {
+  import: "default",
+});
+const dictionaries = new Map<Language, Dictionary>([["en", en]]);
 const pluralRulesCache = new Map<Language, Intl.PluralRules>();
 
-function translate(language: Language, key: MessageKey, params?: TranslateParams): string {
-  const entry: string | PluralForms = language === "en" ? key : (TRANSLATIONS[key]?.[language] ?? key);
+async function loadDictionary(language: Language): Promise<void> {
+  if (!dictionaries.has(language)) {
+    dictionaries.set(language, await dictionaryLoaders[`./locales/${language}.ts`]());
+  }
+}
+
+function translate(language: Language, dictionary: Dictionary, key: MessageKey, params?: TranslateParams): string {
+  const entry = dictionary[key];
   let text: string;
   if (typeof entry === "string") {
     text = entry;
@@ -83,26 +94,57 @@ export function I18nProvider(props: { children: ReactNode }) {
     detectSystemLanguage,
   );
 
-  const language = preference === "auto" ? systemLanguage : preference;
+  const requestedLanguage = preference === "auto" ? systemLanguage : preference;
+  const [loadedLanguage, setLoadedLanguage] = useState<Language | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    void loadDictionary(requestedLanguage).then(
+      () => {
+        if (!cancelled) {
+          setLoadedLanguage(requestedLanguage);
+        }
+      },
+      () => {
+        if (!cancelled) {
+          setLoadedLanguage("en");
+        }
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [requestedLanguage]);
+
+  const language = dictionaries.has(requestedLanguage) ? requestedLanguage : loadedLanguage;
+  const dictionary = language && dictionaries.get(language);
 
   useEffect(() => {
+    if (!language) {
+      return;
+    }
     document.documentElement.lang = language;
-    document.documentElement.dir = language === "fa" ? "rtl" : "ltr";
+    document.documentElement.dir = RTL_LANGUAGES.has(language) ? "rtl" : "ltr";
   }, [language]);
 
-  const value = useMemo<I18n>(
-    () => ({
-      language,
-      preference,
-      setPreference: (next) => {
-        saveLanguagePreference(next);
-        setPreferenceState(() => next);
-      },
-      t: (key, params) => translate(language, key, params),
-    }),
-    [language, preference],
+  const value = useMemo<I18n | null>(
+    () =>
+      language && dictionary
+        ? {
+            language,
+            preference,
+            setPreference: (next) => {
+              saveLanguagePreference(next);
+              setPreferenceState(() => next);
+            },
+            t: (key, params) => translate(language, dictionary, key, params),
+          }
+        : null,
+    [language, dictionary, preference],
   );
 
+  if (!value) {
+    return null;
+  }
   return <I18nContext.Provider value={value}>{props.children}</I18nContext.Provider>;
 }
 

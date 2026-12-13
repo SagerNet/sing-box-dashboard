@@ -185,10 +185,7 @@ function taildropLineValue(
   sending: boolean,
   t: Translate,
 ): string {
-  if (endpoint.waitingFileCount === 1) {
-    return t("1 file");
-  }
-  if (endpoint.waitingFileCount > 1) {
+  if (endpoint.waitingFileCount > 0) {
     return t("{count} files", { count: endpoint.waitingFileCount });
   }
   if (endpoint.receivingFileCount > 0) {

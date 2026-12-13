@@ -38,7 +38,8 @@ import styles from "./SettingsView.module.css";
 import { cx } from "../lib/cx";
 
 export function SettingsView() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
+  const documentation = `https://sing-box.sagernet.org/${language}/docs/`;
   const host = useDesktopHost();
   const localHost = useLocalDesktopHost();
 
@@ -76,14 +77,14 @@ export function SettingsView() {
             <NavRow
               icon="description"
               title={t("Documentation")}
-              href="https://sing-box.sagernet.org"
+              href={documentation}
               contextMenu={
                 host !== null ? (
                   <>
-                    <MenuLink href="https://sing-box.sagernet.org/changelog/">
+                    <MenuLink href={`${documentation}changelog/`}>
                       {t("Changelog")}
                     </MenuLink>
-                    <MenuLink href="https://sing-box.sagernet.org/configuration/">
+                    <MenuLink href={`${documentation}configuration/`}>
                       {t("Configuration")}
                     </MenuLink>
                   </>
