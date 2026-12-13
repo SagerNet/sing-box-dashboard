@@ -101,8 +101,8 @@ export function SetupView(props: {
             controller.abort();
             reject(
               new Error(
-                t("Connection timed out after {seconds} seconds", {
-                  seconds: CONNECT_TIMEOUT_MS / 1000,
+                t("Connection timed out after {count} seconds", {
+                  count: CONNECT_TIMEOUT_MS / 1000,
                 }),
               ),
             );
