@@ -1,5 +1,5 @@
 import { Code } from "@connectrpc/connect";
-import { memo, useMemo, useState } from "react";
+import { memo, useDeferredValue, useMemo, useState } from "react";
 
 import type { ConnectionRow } from "../api/daemon";
 import { formatBytes, formatClockTime, formatDateTime, formatDurationMs } from "../api/format";
@@ -20,6 +20,8 @@ import { PageHeader } from "../components/PageHeader";
 import { StreamStates } from "../components/StreamBanner";
 import { Badge, Button, DataLine, DetailSection, DetailShell, MenuItem, MenuLabel, OthersMenu, SearchInput } from "../components/ui";
 import styles from "./ConnectionsView.module.css";
+
+const VISIBLE_LIMIT = 500;
 
 const STATE_OPTIONS: { value: ConnectionStateFilter; label: MessageKey }[] = [
   { value: "active", label: "Active" },
@@ -49,6 +51,7 @@ export function ConnectionsView() {
   const [search, setSearch] = useState("");
   const [detailId, setDetailId] = useState<string | null>(null);
 
+  const query = useDeferredValue(search.trim());
   const rows = useMemo(() => {
     const result: ConnectionRow[] = [];
     for (const row of connections.data.rows.values()) {
@@ -58,7 +61,7 @@ export function ConnectionsView() {
       if (stateFilter === "closed" && row.closedAt === null) {
         continue;
       }
-      if (!matchesSearch(row, search)) {
+      if (!matchesSearch(row, query)) {
         continue;
       }
       result.push(row);
@@ -89,7 +92,7 @@ export function ConnectionsView() {
       return rightCreated - leftCreated;
     });
     return result;
-  }, [connections.data.rows, stateFilter, sortMode, search]);
+  }, [connections.data.rows, stateFilter, sortMode, query]);
 
   const detailRow = detailId !== null ? (connections.data.rows.get(detailId) ?? null) : null;
   const detailActive = detailRow?.closedAt === null;
@@ -166,19 +169,19 @@ export function ConnectionsView() {
         loaded={connections.data.loaded}
         empty={rows.length === 0}
         emptyIcon="swap_vert"
-        emptyMessage={t(search.trim() !== "" ? "No matching connections" : EMPTY_MESSAGES[stateFilter])}
+        emptyMessage={t(query !== "" ? "No matching connections" : EMPTY_MESSAGES[stateFilter])}
       />
       {connections.errorCode === Code.Unimplemented && connections.phase === "error" && (
         <div className="hint" style={{ marginBottom: 12 }}>
           {t("Connection tracking requires the Clash API to be configured in the running instance.")}
         </div>
       )}
-      {rows.slice(0, 500).map((row) => (
+      {rows.slice(0, VISIBLE_LIMIT).map((row) => (
         <ConnectionRowView key={row.connection.id} row={row} onOpen={setDetailId} />
       ))}
-      {rows.length > 500 && (
+      {rows.length > VISIBLE_LIMIT && (
         <div className="hint" style={{ textAlign: "center", padding: 8 }}>
-          {t("Showing first {limit} of {count} connections", { limit: 500, count: rows.length })}
+          {t("Showing first {limit} of {count} connections", { limit: VISIBLE_LIMIT, count: rows.length })}
         </div>
       )}
       {detail}

@@ -55,6 +55,17 @@ function onShareError(error: unknown): void {
   }
 }
 
+const searchText = new WeakMap<LogEntry, string>();
+
+function searchableText(entry: LogEntry): string {
+  let text = searchText.get(entry);
+  if (text === undefined) {
+    text = stripAnsi(entry.message).toLowerCase();
+    searchText.set(entry, text);
+  }
+  return text;
+}
+
 export function LogsView() {
   const api = useApi();
   const host = useDesktopHost();
@@ -62,32 +73,20 @@ export function LogsView() {
   const logs = useStream(api.logs);
   const outage = useStreamOutage(logs, isTerminalCode(logs.errorCode));
   const [level, setLevel] = useState<LogLevel | null>(null);
-  const [paused, setPaused] = useState(false);
-  const [frozen, setFrozen] = useState<LogEntry[]>([]);
+  const [frozen, setFrozen] = useState<LogEntry[] | null>(null);
   const [search, setSearch] = useState("");
   const viewRef = useRef<HTMLDivElement>(null);
   const background = useLogBackground();
 
   const effectiveLevel = level ?? logs.data.defaultLevel ?? LogLevel.INFO;
-
-  const togglePause = () => {
-    if (paused) {
-      setPaused(false);
-    } else {
-      setFrozen(logs.data.entries);
-      setPaused(true);
-    }
-  };
-
-  const sourceEntries = paused ? frozen : logs.data.entries;
+  const paused = frozen !== null;
+  const sourceEntries = frozen ?? logs.data.entries;
 
   const filtered = useMemo(() => {
-    let entries = sourceEntries.filter((entry) => entry.level <= effectiveLevel);
     const query = search.trim().toLowerCase();
-    if (query !== "") {
-      entries = entries.filter((entry) => stripAnsi(entry.message).toLowerCase().includes(query));
-    }
-    return entries;
+    return sourceEntries.filter(
+      (entry) => entry.level <= effectiveLevel && (query === "" || searchableText(entry).includes(query)),
+    );
   }, [sourceEntries, effectiveLevel, search]);
 
   const visible = useMemo(
@@ -123,7 +122,7 @@ export function LogsView() {
     if (view) {
       view.scrollTop = view.scrollHeight;
     }
-  }, [visible, paused]);
+  }, [visible, paused, outage]);
 
   let body: ReactNode;
   if (sourceEntries.length > 0 && outage === null) {
@@ -160,7 +159,7 @@ export function LogsView() {
             <IconButton
               active={paused}
               title={paused ? t("Resume scrolling") : t("Pause scrolling")}
-              onClick={togglePause}
+              onClick={() => setFrozen(paused ? null : logs.data.entries)}
             >
               <Icon name={paused ? "play_arrow" : "pause"} />
             </IconButton>
