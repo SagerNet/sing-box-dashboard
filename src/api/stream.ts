@@ -15,6 +15,40 @@ export interface StreamContext<T> {
   update(updater: (data: T) => T): void;
 }
 
+export async function consumeBatches<T>(
+  source: AsyncIterable<T>,
+  signal: AbortSignal,
+  consume: (messages: T[]) => void,
+): Promise<void> {
+  let initial = true;
+  let pending: T[] = [];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const flush = () => {
+    timer = undefined;
+    if (!signal.aborted && pending.length > 0) {
+      consume(pending);
+      pending = [];
+    }
+  };
+  try {
+    for await (const message of source) {
+      if (signal.aborted) {
+        break;
+      }
+      pending.push(message);
+      if (initial) {
+        initial = false;
+        flush();
+      } else if (timer === undefined) {
+        timer = setTimeout(flush, 50);
+      }
+    }
+  } finally {
+    clearTimeout(timer);
+    flush();
+  }
+}
+
 export function describeError(error: unknown): { message: string; code?: Code } {
   if (error instanceof ConnectError) {
     return { message: error.rawMessage, code: error.code };

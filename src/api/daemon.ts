@@ -7,6 +7,7 @@ import { MIN_API_VERSION } from "../app/capabilities";
 import {
   Connection,
   ConnectionEventType,
+  type ConnectionEvents,
   DeprecatedWarning,
   Group,
   GroupItem,
@@ -26,7 +27,7 @@ import {
   type BidirectionalStreamHandlers,
 } from "./bidirectional";
 import { serverConnectUrl, type Server } from "./config";
-import { StreamStore } from "./stream";
+import { consumeBatches, StreamStore } from "./stream";
 
 export const STATUS_HISTORY_LENGTH = 30;
 const LOG_MAX_ENTRIES = 3000;
@@ -224,25 +225,34 @@ export class DaemonApi {
         };
         const unsubscribeStatus = this.serviceStatus.subscribe(fetchDefaultLevel);
         try {
-          for await (const message of this.client.subscribeLog({}, { signal })) {
-            if (message.reset) {
+          await consumeBatches(this.client.subscribeLog({}, { signal }), signal, (batch) => {
+            if (batch.some((message) => message.reset)) {
               levelFetched = false;
               fetchDefaultLevel();
             }
             update((data) => {
-              let entries = message.reset ? [] : data.entries;
-              const appended = message.messages.map((logMessage) => ({
-                id: this.logSequence++,
-                level: logMessage.level,
-                message: logMessage.message,
-              }));
+              let entries = data.entries;
+              const appended: LogEntry[] = [];
+              for (const message of batch) {
+                if (message.reset) {
+                  entries = [];
+                  appended.length = 0;
+                }
+                for (const logMessage of message.messages) {
+                  appended.push({
+                    id: this.logSequence++,
+                    level: logMessage.level,
+                    message: logMessage.message,
+                  });
+                }
+              }
               entries = entries.concat(appended);
               if (entries.length > LOG_MAX_ENTRIES) {
                 entries = entries.slice(entries.length - LOG_MAX_ENTRIES);
               }
               return { ...data, entries };
             });
-          }
+          });
         } finally {
           unsubscribeStatus();
         }
@@ -252,71 +262,10 @@ export class DaemonApi {
     this.connections = new StreamStore<ConnectionsData>(
       () => ({ rows: new Map(), loaded: false }),
       async ({ signal, update }) => {
-        for await (const message of this.client.subscribeConnections(
-          { interval: SUBSCRIPTION_INTERVAL },
-          { signal },
-        )) {
-          update((data) => {
-            const rows = message.reset ? new Map<string, ConnectionRow>() : new Map(data.rows);
-            for (const event of message.events) {
-              switch (event.type) {
-                case ConnectionEventType.CONNECTION_EVENT_NEW: {
-                  if (!event.connection) {
-                    break;
-                  }
-                  rows.set(event.id, {
-                    connection: event.connection,
-                    uplinkRate: 0,
-                    downlinkRate: 0,
-                    uplinkTotal: event.connection.uplinkTotal,
-                    downlinkTotal: event.connection.downlinkTotal,
-                    closedAt:
-                      event.connection.closedAt > 0n ? Number(event.connection.closedAt) : null,
-                  });
-                  break;
-                }
-                case ConnectionEventType.CONNECTION_EVENT_UPDATE: {
-                  const row = rows.get(event.id);
-                  if (!row) {
-                    break;
-                  }
-                  rows.set(event.id, {
-                    ...row,
-                    uplinkRate: Number(event.uplinkDelta),
-                    downlinkRate: Number(event.downlinkDelta),
-                    uplinkTotal: row.uplinkTotal + event.uplinkDelta,
-                    downlinkTotal: row.downlinkTotal + event.downlinkDelta,
-                  });
-                  break;
-                }
-                case ConnectionEventType.CONNECTION_EVENT_CLOSED: {
-                  const row = rows.get(event.id);
-                  const closedAt = event.closedAt > 0n ? Number(event.closedAt) : Date.now();
-                  if (event.connection) {
-                    rows.set(event.id, {
-                      connection: event.connection,
-                      uplinkRate: 0,
-                      downlinkRate: 0,
-                      uplinkTotal: event.connection.uplinkTotal,
-                      downlinkTotal: event.connection.downlinkTotal,
-                      closedAt,
-                    });
-                  } else if (row) {
-                    rows.set(event.id, {
-                      ...row,
-                      uplinkRate: 0,
-                      downlinkRate: 0,
-                      closedAt,
-                    });
-                  }
-                  break;
-                }
-              }
-            }
-            pruneClosedRows(rows);
-            return { rows, loaded: true };
-          });
-        }
+        const source = this.client.subscribeConnections({ interval: SUBSCRIPTION_INTERVAL }, { signal });
+        await consumeBatches(source, signal, (batch) => {
+          update((data) => applyConnectionEvents(data, batch));
+        });
       },
       true,
     );
@@ -503,6 +452,71 @@ function appendHistory(history: number[], value: number): number[] {
     return next.slice(next.length - STATUS_HISTORY_LENGTH);
   }
   return next;
+}
+
+function applyConnectionEvents(data: ConnectionsData, batch: ConnectionEvents[]): ConnectionsData {
+  let rows = new Map(data.rows);
+  for (const message of batch) {
+    if (message.reset) {
+      rows = new Map();
+    }
+    for (const event of message.events) {
+      switch (event.type) {
+        case ConnectionEventType.CONNECTION_EVENT_NEW: {
+          if (!event.connection) {
+            break;
+          }
+          rows.set(event.id, {
+            connection: event.connection,
+            uplinkRate: 0,
+            downlinkRate: 0,
+            uplinkTotal: event.connection.uplinkTotal,
+            downlinkTotal: event.connection.downlinkTotal,
+            closedAt: event.connection.closedAt > 0n ? Number(event.connection.closedAt) : null,
+          });
+          break;
+        }
+        case ConnectionEventType.CONNECTION_EVENT_UPDATE: {
+          const row = rows.get(event.id);
+          if (!row) {
+            break;
+          }
+          rows.set(event.id, {
+            ...row,
+            uplinkRate: Number(event.uplinkDelta),
+            downlinkRate: Number(event.downlinkDelta),
+            uplinkTotal: row.uplinkTotal + event.uplinkDelta,
+            downlinkTotal: row.downlinkTotal + event.downlinkDelta,
+          });
+          break;
+        }
+        case ConnectionEventType.CONNECTION_EVENT_CLOSED: {
+          const row = rows.get(event.id);
+          const closedAt = event.closedAt > 0n ? Number(event.closedAt) : Date.now();
+          if (event.connection) {
+            rows.set(event.id, {
+              connection: event.connection,
+              uplinkRate: 0,
+              downlinkRate: 0,
+              uplinkTotal: event.connection.uplinkTotal,
+              downlinkTotal: event.connection.downlinkTotal,
+              closedAt,
+            });
+          } else if (row) {
+            rows.set(event.id, {
+              ...row,
+              uplinkRate: 0,
+              downlinkRate: 0,
+              closedAt,
+            });
+          }
+          break;
+        }
+      }
+    }
+  }
+  pruneClosedRows(rows);
+  return { rows, loaded: true };
 }
 
 function pruneClosedRows(rows: Map<string, ConnectionRow>) {

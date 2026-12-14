@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { memo, useCallback, useLayoutEffect, useRef, useState } from "react";
 
 import { proxyDisplayType, urlTestDelayTone } from "../api/format";
 import { useStream } from "../api/stream";
@@ -10,7 +10,7 @@ import { Icon } from "../components/Icon";
 import { PageHeader } from "../components/PageHeader";
 import { StreamStates } from "../components/StreamBanner";
 import { Badge, Card, IconButton, MenuItem, Spinner, useContextMenu } from "../components/ui";
-import type { Group, GroupItem } from "../gen/daemon/started_service_pb";
+import type { Group } from "../gen/daemon/started_service_pb";
 import styles from "./GroupsView.module.css";
 import { cx } from "../lib/cx";
 
@@ -43,18 +43,18 @@ function GroupCard(props: { group: Group }) {
   const [testing, setTesting] = useState(false);
   const [expanded, setExpandOverride] = usePendingValue(group.isExpand);
   const [selected, setPendingSelection] = usePendingValue(group.selected);
-  const itemsPanel = useRef<HTMLDivElement>(null);
+  const groupBody = useRef<HTMLDivElement>(null);
   const [itemsMounted, setItemsMounted] = useState(expanded);
   if (expanded && !itemsMounted) {
     setItemsMounted(true);
   }
 
   useLayoutEffect(() => {
-    if (expanded || !itemsMounted || !itemsPanel.current) {
+    if (expanded || !itemsMounted || !groupBody.current) {
       return;
     }
     let cancelled = false;
-    const transitions = itemsPanel.current.getAnimations();
+    const transitions = groupBody.current.getAnimations();
     void Promise.allSettled(transitions.map((transition) => transition.finished)).then(() => {
       if (!cancelled) {
         setItemsMounted(false);
@@ -79,16 +79,16 @@ function GroupCard(props: { group: Group }) {
       .finally(() => setTesting(false));
   };
 
-  const selectItem = (item: GroupItem) => {
-    if (!group.selectable || item.tag === selected) {
+  const selectItem = useCallback((tag: string) => {
+    if (!group.selectable || tag === selected) {
       return;
     }
-    setPendingSelection(item.tag);
-    api.selectOutbound(group.tag, item.tag).catch((error: unknown) => {
+    setPendingSelection(tag);
+    api.selectOutbound(group.tag, tag).catch((error: unknown) => {
       setPendingSelection(null);
       showError(error);
     });
-  };
+  }, [api, group.selectable, group.tag, selected, setPendingSelection]);
 
   return (
     <div className={cx(styles.groupCard, itemsMounted && styles.expanded)}>
@@ -119,14 +119,16 @@ function GroupCard(props: { group: Group }) {
               onClick={toggleExpand}
             >
               <Icon name="expand_more" />
+              <Icon name="expand_less" />
             </IconButton>
           </>
         }
       >
-        <div className={styles.groupPanel} inert={expanded}>
+        <div ref={groupBody} className={cx(styles.groupBody, expanded && styles.expanded)}>
           <button
             type="button"
             className={styles.groupDots}
+            inert={expanded}
             aria-label={t("Expand")}
             onClick={toggleExpand}
           >
@@ -141,15 +143,15 @@ function GroupCard(props: { group: Group }) {
               );
             })}
           </button>
-        </div>
-        <div ref={itemsPanel} className={styles.groupPanel} inert={!expanded}>
-          <div className={styles.groupItems}>
+          <div className={styles.groupItems} inert={!expanded}>
             {itemsMounted && group.items.map((item) => (
               <GroupItemCard
                 key={item.tag}
-                item={item}
+                tag={item.tag}
+                type={item.type}
+                delay={item.urlTestDelay}
                 selected={item.tag === selected}
-                onSelect={() => selectItem(item)}
+                onSelect={selectItem}
               />
             ))}
           </div>
@@ -159,14 +161,20 @@ function GroupCard(props: { group: Group }) {
   );
 }
 
-function GroupItemCard(props: { item: GroupItem; selected: boolean; onSelect: () => void }) {
+const GroupItemCard = memo(function GroupItemCard(props: {
+  tag: string;
+  type: string;
+  delay: number;
+  selected: boolean;
+  onSelect: (tag: string) => void;
+}) {
   const api = useApi();
   const { t } = useI18n();
-  const item = props.item;
+  const { tag, type, delay } = props;
   const menu = useContextMenu(
     <>
-      <div className={styles.itemMenuTag}>{item.tag}</div>
-      <MenuItem icon="speed" onSelect={() => api.urlTest(item.tag).catch(showError)}>
+      <div className={styles.itemMenuTag}>{tag}</div>
+      <MenuItem icon="speed" onSelect={() => api.urlTest(tag).catch(showError)}>
         {t("URL test")}
       </MenuItem>
     </>,
@@ -177,16 +185,16 @@ function GroupItemCard(props: { item: GroupItem; selected: boolean; onSelect: ()
       <button
         type="button"
         className={cx(styles.groupItem, props.selected && styles.selected)}
-        title={item.tag}
-        onClick={props.onSelect}
+        title={tag}
+        onClick={() => props.onSelect(tag)}
         {...menu.triggerProps}
       >
-        <span className={styles.itemTag}>{item.tag}</span>
+        <span className={styles.itemTag}>{tag}</span>
         <span className={styles.itemMeta}>
-          <span>{proxyDisplayType(item.type)}</span>
-          {item.urlTestDelay > 0 && (
-            <span className={cx(styles.delayText, styles[urlTestDelayTone(item.urlTestDelay)])}>
-              {item.urlTestDelay}ms
+          <span>{proxyDisplayType(type)}</span>
+          {delay > 0 && (
+            <span className={cx(styles.delayText, styles[urlTestDelayTone(delay)])}>
+              {delay}ms
             </span>
           )}
         </span>
@@ -194,4 +202,4 @@ function GroupItemCard(props: { item: GroupItem; selected: boolean; onSelect: ()
       {menu.element}
     </>
   );
-}
+});
