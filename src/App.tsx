@@ -688,7 +688,10 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
   const { t, language } = useI18n();
   const route = props.route;
   const serviceStatus = useStream(api.serviceStatus);
-  const groups = useStream(api.groups);
+  const groupAvailability = useSyncExternalStore(api.groups.subscribe, () => {
+    const { data, phase } = api.groups.getSnapshot();
+    return data.loaded ? data.groups.length > 0 : phase === "error" ? false : null;
+  });
   const [menuOpen, setMenuOpen] = useState(false);
   const [leadSlot, setLeadSlot] = useState<HTMLElement | null>(null);
   const [endSlot, setEndSlot] = useState<HTMLElement | null>(null);
@@ -758,10 +761,10 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
   }, [route]);
 
   const started = serviceStatusType === ServiceStatus_Type.STARTED;
-  const hasGroups = started && groups.data.loaded && groups.data.groups.length > 0;
+  const hasGroups = started && groupAvailability === true;
   const known = serviceStatus.phase !== "connecting" || serviceStatus.data.status !== null;
 
-  const groupsKnown = groups.data.loaded || groups.phase === "error";
+  const groupsKnown = groupAvailability !== null;
   useEffect(() => {
     if (!known) {
       return;
