@@ -1,6 +1,6 @@
 import type { DesktopHost } from "../app/desktop";
 
-type SharingHost = Pick<DesktopHost, "platform" | "application">;
+type SharingHost = Pick<DesktopHost, "application">;
 
 function filePart(data: Uint8Array | string | Blob): BlobPart {
   if (typeof data === "string" || data instanceof Blob) {
@@ -23,11 +23,11 @@ function canUseWebShareFiles(): boolean {
 }
 
 export function canShare(host: SharingHost | null): boolean {
-  return host?.platform === "win32" || typeof navigator.share === "function";
+  return host?.application.shareFile !== undefined || typeof navigator.share === "function";
 }
 
 export function canShareFiles(host: SharingHost | null): boolean {
-  return host?.platform === "win32" || canUseWebShareFiles();
+  return host?.application.shareFile !== undefined || canUseWebShareFiles();
 }
 
 export async function shareFile(
@@ -36,7 +36,7 @@ export async function shareFile(
   data: Uint8Array | string | Blob,
   type: string,
 ): Promise<void> {
-  if (host?.platform === "win32") {
+  if (host?.application.shareFile !== undefined) {
     await host.application.shareFile(
       name,
       data instanceof Blob ? new Uint8Array(await data.arrayBuffer()) : data,

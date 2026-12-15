@@ -184,7 +184,7 @@ export interface DesktopTaildropDownloadProgress {
   size: number;
 }
 
-export type DesktopTaildropDownloadAction = "save" | "open" | "share";
+export type DesktopTaildropDownloadAction = "save" | "open";
 
 export interface DesktopTaildropDownloadRequest {
   downloadID: number;
@@ -197,6 +197,21 @@ export interface DesktopTaildropSendRequest {
   endpointTag: string;
   peerStableID: string;
   files: DesktopTaildropFile[];
+}
+
+export interface DesktopUpdates {
+  state(): Promise<DesktopUpdatesState>;
+  check(): Promise<DesktopUpdateInfo | null>;
+  getGitHubToken(): Promise<string>;
+  setGitHubToken(value: string): Promise<void>;
+  downloadAndInstall(): Promise<DesktopUpdateInstallResult>;
+  installWithElevation(): Promise<boolean>;
+  setTrack(track: DesktopUpdateTrack): Promise<void>;
+  setCheckUpdateEnabled(value: boolean): Promise<void>;
+  setPrompted(): Promise<void>;
+  markShown(): Promise<void>;
+  onStateChanged(listener: (state: DesktopUpdatesState) => void): () => void;
+  onPresentRequested(listener: () => void): () => void;
 }
 
 export interface DesktopHost {
@@ -332,20 +347,7 @@ export interface DesktopHost {
     cacheSize(): Promise<number>;
     clearCache(): Promise<void>;
   };
-  updates: {
-    state(): Promise<DesktopUpdatesState>;
-    check(): Promise<DesktopUpdateInfo | null>;
-    getGitHubToken(): Promise<string>;
-    setGitHubToken(value: string): Promise<void>;
-    downloadAndInstall(): Promise<DesktopUpdateInstallResult>;
-    installWithElevation(): Promise<boolean>;
-    setTrack(track: DesktopUpdateTrack): Promise<void>;
-    setCheckUpdateEnabled(value: boolean): Promise<void>;
-    setPrompted(): Promise<void>;
-    markShown(): Promise<void>;
-    onStateChanged(listener: (state: DesktopUpdatesState) => void): () => void;
-    onPresentRequested(listener: () => void): () => void;
-  };
+  updates?: DesktopUpdates;
   taildrop: {
     pathForFile(file: File): string;
     startSend(sessionID: number, request: DesktopTaildropSendRequest): void;
@@ -356,7 +358,7 @@ export interface DesktopHost {
   };
   // window.close() destroys sandboxed renderer webContents without emitting the host window's close event.
   application: {
-    shareFile(fileName: string, data: Uint8Array | string): Promise<void>;
+    shareFile?(fileName: string, data: Uint8Array | string): Promise<void>;
     showMainWindow(): void;
     closeTrayMenu(): void;
     quit(): void;
