@@ -585,7 +585,7 @@ function DesktopApp(props: { host: DesktopHost }) {
           serversState={state.serversState}
           onSelectServer={(server) => selectServer(server.id)}
         />
-        <UpdatesGate host={host} />
+        {host.updates && <UpdatesGate updates={host.updates} />}
       </div>
     );
   }
@@ -615,7 +615,7 @@ function DesktopApp(props: { host: DesktopHost }) {
         accent={state.accent}
         onAccentChange={state.updateAccent}
       />
-      <UpdatesGate host={host} />
+      {host.updates && <UpdatesGate updates={host.updates} />}
     </div>
   );
 }

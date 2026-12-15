@@ -2,7 +2,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 
 import { formatBytes } from "../api/format";
 import type {
-  DesktopHost,
+  DesktopUpdates,
   DesktopUpdateInfo,
   DesktopUpdateInstallResult,
   DesktopUpdatesState,
@@ -43,17 +43,17 @@ function subscribeUpdateDialog(listener: () => void): () => void {
   };
 }
 
-export function useUpdatesState(host: DesktopHost): DesktopUpdatesState | null {
+export function useUpdatesState(updates: DesktopUpdates): DesktopUpdatesState | null {
   const [state, setState] = useState<DesktopUpdatesState | null>(null);
 
   useEffect(() => {
     let stale = false;
     let pushed = false;
-    const unsubscribe = host.updates.onStateChanged((value) => {
+    const unsubscribe = updates.onStateChanged((value) => {
       pushed = true;
       setState(() => value);
     });
-    host.updates
+    updates
       .state()
       .then((value) => {
         if (!stale && !pushed) {
@@ -65,24 +65,24 @@ export function useUpdatesState(host: DesktopHost): DesktopUpdatesState | null {
       stale = true;
       unsubscribe();
     };
-  }, [host]);
+  }, [updates]);
 
   return state;
 }
 
-export function UpdatesGate(props: { host: DesktopHost }) {
-  const host = props.host;
-  const state = useUpdatesState(host);
+export function UpdatesGate(props: { updates: DesktopUpdates }) {
+  const updates = props.updates;
+  const state = useUpdatesState(updates);
   const dialogVisible = useSyncExternalStore(subscribeUpdateDialog, () => updateDialogVisible);
 
-  useEffect(() => host.updates.onPresentRequested(openUpdateDialog), [host]);
+  useEffect(() => updates.onPresentRequested(openUpdateDialog), [updates]);
 
   const currentVersion = state?.info?.versionName;
   useEffect(() => {
     if (dialogVisible && currentVersion !== undefined) {
-      void host.updates.markShown().catch(() => {});
+      void updates.markShown().catch(() => {});
     }
-  }, [dialogVisible, currentVersion, host]);
+  }, [dialogVisible, currentVersion, updates]);
 
   if (state === null || !state.supported) {
     return null;
@@ -90,28 +90,28 @@ export function UpdatesGate(props: { host: DesktopHost }) {
 
   return (
     <>
-      {!state.prompted && <UpdateCheckPromptDialog host={host} />}
+      {!state.prompted && <UpdateCheckPromptDialog updates={updates} />}
       {dialogVisible && state.info !== null && (
-        <UpdateDialog host={host} info={state.info} state={state} />
+        <UpdateDialog updates={updates} info={state.info} state={state} />
       )}
     </>
   );
 }
 
-function UpdateCheckPromptDialog(props: { host: DesktopHost }) {
-  const host = props.host;
+function UpdateCheckPromptDialog(props: { updates: DesktopUpdates }) {
+  const updates = props.updates;
   const { t } = useI18n();
   const [busy, setBusy] = useState(false);
 
   const decline = () => {
-    void host.updates.setPrompted().catch(showError);
+    void updates.setPrompted().catch(showError);
   };
 
   const accept = () => {
     setBusy(true);
-    host.updates
+    updates
       .setCheckUpdateEnabled(true)
-      .then(() => host.updates.check())
+      .then(() => updates.check())
       .then((info) => {
         if (info !== null) {
           openUpdateDialog();
@@ -140,11 +140,11 @@ function UpdateCheckPromptDialog(props: { host: DesktopHost }) {
 }
 
 function UpdateDialog(props: {
-  host: DesktopHost;
+  updates: DesktopUpdates;
   info: DesktopUpdateInfo;
   state: DesktopUpdatesState;
 }) {
-  const host = props.host;
+  const updates = props.updates;
   const { t } = useI18n();
   const [elevationReason, setElevationReason] = useState<
     Exclude<DesktopUpdateInstallResult, "started"> | null
@@ -162,7 +162,7 @@ function UpdateDialog(props: {
   };
 
   const install = () => {
-    void host.updates
+    void updates
       .downloadAndInstall()
       .then((result) => {
         if (result !== "started") {
@@ -174,7 +174,7 @@ function UpdateDialog(props: {
 
   const installWithElevation = () => {
     setElevating(true);
-    void host.updates
+    void updates
       .installWithElevation()
       .then((launched) => {
         if (!launched) {
