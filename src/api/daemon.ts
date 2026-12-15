@@ -13,7 +13,6 @@ import {
   GroupItem,
   LogLevel,
   ServiceStatus,
-  ServiceStatus_Type,
   StartedService,
   Status,
   TailscaleEndpointStatus,
@@ -204,58 +203,34 @@ export class DaemonApi {
     this.logs = new StreamStore<LogsData>(
       () => ({ entries: [], defaultLevel: null }),
       async ({ signal, update }) => {
-
-        let levelFetched = false;
-        const fetchDefaultLevel = () => {
-          const statusType = this.serviceStatus.getSnapshot().data.status?.status;
-          if (
-            levelFetched ||
-            (statusType !== ServiceStatus_Type.STARTING &&
-              statusType !== ServiceStatus_Type.STARTED)
-          ) {
-            return;
-          }
-          levelFetched = true;
-          void this.client.getDefaultLogLevel({}, { signal }).then(
-            (defaultLevel) => update((data) => ({ ...data, defaultLevel: defaultLevel.level })),
-            () => {
-              levelFetched = false;
-            },
-          );
-        };
-        const unsubscribeStatus = this.serviceStatus.subscribe(fetchDefaultLevel);
-        try {
-          await consumeBatches(this.client.subscribeLog({}, { signal }), signal, (batch) => {
-            if (batch.some((message) => message.reset)) {
-              levelFetched = false;
-              fetchDefaultLevel();
+        await consumeBatches(this.client.subscribeLog({}, { signal }), signal, (batch) => {
+          update((data) => {
+            let entries = data.entries;
+            let defaultLevel = data.defaultLevel;
+            const appended: LogEntry[] = [];
+            for (const message of batch) {
+              if (message.reset) {
+                entries = [];
+                appended.length = 0;
+              }
+              if (message.defaultLevel !== undefined) {
+                defaultLevel = message.defaultLevel;
+              }
+              for (const logMessage of message.messages) {
+                appended.push({
+                  id: this.logSequence++,
+                  level: logMessage.level,
+                  message: logMessage.message,
+                });
+              }
             }
-            update((data) => {
-              let entries = data.entries;
-              const appended: LogEntry[] = [];
-              for (const message of batch) {
-                if (message.reset) {
-                  entries = [];
-                  appended.length = 0;
-                }
-                for (const logMessage of message.messages) {
-                  appended.push({
-                    id: this.logSequence++,
-                    level: logMessage.level,
-                    message: logMessage.message,
-                  });
-                }
-              }
-              entries = entries.concat(appended);
-              if (entries.length > LOG_MAX_ENTRIES) {
-                entries = entries.slice(entries.length - LOG_MAX_ENTRIES);
-              }
-              return { ...data, entries };
-            });
+            entries = entries.concat(appended);
+            if (entries.length > LOG_MAX_ENTRIES) {
+              entries = entries.slice(entries.length - LOG_MAX_ENTRIES);
+            }
+            return { ...data, entries, defaultLevel };
           });
-        } finally {
-          unsubscribeStatus();
-        }
+        });
       },
     );
 
