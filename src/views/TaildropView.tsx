@@ -394,7 +394,7 @@ function InboxRow(props: { endpointTag: string; file: TaildropFile; now: number 
     });
   }, [localHost]);
 
-  const download = (action: DesktopTaildropDownloadAction) => {
+  const download = (action: DesktopTaildropDownloadAction | "share") => {
     if (busy) {
       return;
     }
@@ -404,7 +404,7 @@ function InboxRow(props: { endpointTag: string; file: TaildropFile; now: number 
       setBusy(false);
       setProgress(null);
     };
-    if (localHost !== null) {
+    if (localHost !== null && action !== "share") {
       downloadSequence += 1;
       downloadRef.current = downloadSequence;
       void localHost.taildrop
@@ -414,7 +414,7 @@ function InboxRow(props: { endpointTag: string; file: TaildropFile; now: number 
           name,
           action,
         })
-        .catch(action === "share" ? onShareError : showError)
+        .catch(showError)
         .finally(settle);
       return;
     }

@@ -13,7 +13,7 @@ import { formatBytes } from "../api/format";
 import { useStream } from "../api/stream";
 import { navigate, useApi, type AccentPreference, type ThemePreference } from "../app/context";
 import { useDesktopHost, useLocalDesktopHost } from "../app/desktop";
-import type { DesktopHost, DesktopSettingsState, DesktopUpdateTrack } from "../app/desktop";
+import type { DesktopHost, DesktopSettingsState, DesktopUpdates, DesktopUpdateTrack } from "../app/desktop";
 import {
   loadDisableDeprecatedWarnings,
   saveDisableDeprecatedWarnings,
@@ -283,7 +283,7 @@ function AppSettingsContent({
                 </button>
               )}
             </div>
-            <UpdateSettingsSection host={host} />
+            {host.updates && <UpdateSettingsSection updater={host.updates} />}
             <div>
               <div className="list-section-title">Tailscale</div>
               <div className="nav-list">
@@ -301,9 +301,9 @@ function AppSettingsContent({
   );
 }
 
-function UpdateSettingsSection({ host }: { host: DesktopHost }) {
+function UpdateSettingsSection({ updater }: { updater: DesktopUpdates }) {
   const { t } = useI18n();
-  const updates = useUpdatesState(host);
+  const updates = useUpdatesState(updater);
   const [noUpdatesVisible, setNoUpdatesVisible] = useState(false);
   const [githubTokenVisible, setGitHubTokenVisible] = useState(false);
   const [githubToken, setGitHubToken] = useState("");
@@ -315,7 +315,7 @@ function UpdateSettingsSection({ host }: { host: DesktopHost }) {
   }
 
   const checkNow = () => {
-    host.updates
+    updater
       .check()
       .then((info) => {
         if (info !== null) {
@@ -331,7 +331,7 @@ function UpdateSettingsSection({ host }: { host: DesktopHost }) {
     setGitHubToken("");
     setGitHubTokenVisible(true);
     setGitHubTokenLoading(true);
-    host.updates
+    updater
       .getGitHubToken()
       .then(setGitHubToken)
       .catch((error) => {
@@ -343,7 +343,7 @@ function UpdateSettingsSection({ host }: { host: DesktopHost }) {
 
   const saveGitHubToken = () => {
     setGitHubTokenSaving(true);
-    host.updates
+    updater
       .setGitHubToken(githubToken)
       .then(() => setGitHubTokenVisible(false))
       .catch(showError)
@@ -366,7 +366,7 @@ function UpdateSettingsSection({ host }: { host: DesktopHost }) {
             ]}
             value={updates.track}
             onChange={(track) => {
-              void host.updates.setTrack(track).catch(showError);
+              void updater.setTrack(track).catch(showError);
             }}
           />
         </div>
@@ -383,7 +383,7 @@ function UpdateSettingsSection({ host }: { host: DesktopHost }) {
             aria-checked={updates.checkUpdateEnabled}
             aria-label={t("Automatic Update Check")}
             onClick={() => {
-              void host.updates
+              void updater
                 .setCheckUpdateEnabled(!updates.checkUpdateEnabled)
                 .catch(showError);
             }}
