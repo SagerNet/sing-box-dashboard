@@ -60,18 +60,15 @@ export function TailscaleEndpointView(props: { tag: string }) {
   const peers = allPeers(endpoint);
   const exitNodeCandidates = peers.filter((peer) => peer.exitNodeOption);
   const running = endpoint?.backendState === "Running";
-  const detailPeer =
-    peerDetail === "self"
-      ? endpoint?.self
-      : peers.find((peer) => peer.stableID === peerDetail);
+  const isSelf = peerDetail === "self";
+  const detailPeer = isSelf ? endpoint?.self : peers.find((peer) => peer.stableID === peerDetail);
   const canSendFiles = (peer: TailscalePeer) =>
     taildropSupported &&
     endpoint !== undefined &&
     endpoint.canShareFiles &&
     peer.online &&
     peer.canReceiveFiles;
-  const detailCanSendFiles =
-    detailPeer !== undefined && peerDetail !== "self" && canSendFiles(detailPeer);
+  const detailCanSendFiles = detailPeer !== undefined && !isSelf && canSendFiles(detailPeer);
 
   const dialogs = (
     <>
@@ -99,16 +96,18 @@ export function TailscaleEndpointView(props: { tag: string }) {
       backLabel="Tailscale"
       title={peerDisplayName(detailPeer)}
       accessory={
-        <Badge tone={detailPeer.online ? "good" : "neutral"}>
-          {detailPeer.online ? t("Connected") : t("Not connected")}
-        </Badge>
+        !isSelf && (
+          <Badge tone={detailPeer.online ? "good" : "neutral"}>
+            {detailPeer.online ? t("Connected") : t("Not connected")}
+          </Badge>
+        )
       }
       onClose={() => setPeerDetail(null)}
     >
       <PeerDetailBody
         endpoint={endpoint}
         peer={detailPeer}
-        isSelf={peerDetail === "self"}
+        isSelf={isSelf}
         onClose={() => setPeerDetail(null)}
         onConnectSSH={() => ssh.connect(detailPeer)}
         onEditSSH={() => ssh.prompt(detailPeer)}
