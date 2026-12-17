@@ -2,9 +2,9 @@ import { createContext, useContext } from "react";
 
 export const MIN_API_VERSION = {
   usbip: 2,
-  openVpnAndOpenConnect: 3,
   taildrop: 4,
   tailscaleReauthenticate: 5,
+  unifiedVPN: 6,
 } as const;
 
 export type Capability = keyof typeof MIN_API_VERSION;

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import { createServerId, normalizeServerUrl, type Server } from "../api/config";
-import { DaemonApi } from "../api/daemon";
+import { createRemoteClient } from "../api/daemon";
 import { useDiagnosedConnectError } from "../app/connectError";
 import type { AccentPreference, ThemePreference } from "../app/context";
 import { LanguageSelect, useI18n, type Translate } from "../app/i18n";
@@ -24,8 +24,8 @@ async function testConnection(
   signal: AbortSignal,
   t: Translate,
 ): Promise<void> {
-  const api = new DaemonApi(server, language);
-  for await (const _ of api.client.subscribeServiceStatus({}, { signal })) {
+  const client = createRemoteClient(server, language);
+  for await (const _ of client.subscribeServiceStatus({}, { signal })) {
     void _;
     return;
   }

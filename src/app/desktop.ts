@@ -147,16 +147,17 @@ export type DesktopTerminalContextMenuResult =
   | { action: "paste"; text: string }
   | null;
 
-export interface DesktopOpenConnectBrowserRequest {
+export interface DesktopVPNBrowserRequest {
+  protocolName: string;
+  storageID: string;
   url: string;
-  finalURL: string;
-  cookieNames: string[];
-  earlyCookieNames: string[];
-  headerNames: string[];
-  callbackURLPrefixes: string[];
+  mode:
+    | { case: "callback"; value: { prefixes: string[] } }
+    | { case: "cookies"; value: { finalURL: string; names: string[]; earlyNames: string[] } }
+    | { case: "headers"; value: { required: string[]; alternatives: string[] } };
 }
 
-export interface DesktopOpenConnectBrowserResult {
+export interface DesktopVPNBrowserResult {
   finalURL: string;
   cookies: Array<{ name: string; value: string }>;
   headers: Array<{ name: string; values: string[] }>;
@@ -237,12 +238,11 @@ export interface DesktopHost {
     setDirty(dirty: boolean): void;
     onCloseRequested(listener: () => void): () => void;
   };
-  openConnectBrowser: {
+  vpnBrowser: {
     authenticate(
       browserSessionID: string,
-      storageID: string,
-      request: DesktopOpenConnectBrowserRequest,
-    ): Promise<DesktopOpenConnectBrowserResult | null>;
+      request: DesktopVPNBrowserRequest,
+    ): Promise<DesktopVPNBrowserResult | null>;
     cancel(browserSessionID: string): void;
   };
   setup: {
