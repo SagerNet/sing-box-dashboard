@@ -1,13 +1,13 @@
 import { normalizeServerUrl, type Server } from "../api/config";
-import { DaemonApi } from "../api/daemon";
+import { createRemoteClient } from "../api/daemon";
 
 export async function probeServerReachable(
   server: Server,
   language: string,
   signal: AbortSignal,
 ): Promise<void> {
-  const api = new DaemonApi(server, language);
-  for await (const _ of api.client.subscribeServiceStatus({}, { signal })) {
+  const client = createRemoteClient(server, language);
+  for await (const _ of client.subscribeServiceStatus({}, { signal })) {
     void _;
     return;
   }

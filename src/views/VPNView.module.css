@@ -1,0 +1,5 @@
+.state-value {
+  display: inline-flex;
+  gap: var(--space-8);
+  align-items: center;
+}

@@ -34,6 +34,7 @@ import {
   ServiceStatus_Type,
   type NetworkQualityTestProgress,
   type STUNTestProgress,
+  type VPNEndpointStatus,
   type TailscaleEndpointStatus,
 } from "../gen/daemon/started_service_pb";
 import { useTaildropSendSessions } from "../lib/taildropSend";
@@ -48,13 +49,14 @@ export function ToolsView() {
   const { t } = useI18n();
   const serviceStatus = useStream(api.serviceStatus);
   const started = serviceStatus.data.status?.status === ServiceStatus_Type.STARTED;
+  const supportsUsbip = useSupportsCapability("usbip");
 
   return (
     <div className="page">
       <PageHeader title={t("Tools")} />
       <div className="settings-stack">
         {started && <EndpointRows />}
-        {started && <UsbipServerRows />}
+        {started && supportsUsbip && <UsbipServerRows />}
         <div>
           <div className="list-section-title">{t("Network")}</div>
           <div className="nav-list">
@@ -147,7 +149,7 @@ function EndpointRows() {
   const api = useApi();
   const { t } = useI18n();
   const tailscale = useStream(api.tailscale);
-  const supportsVPN = useSupportsCapability("openVpnAndOpenConnect");
+  const { endpoints: vpnEndpoints } = useStream(api.vpn).data;
   const endpoints = tailscale.data.loaded ? tailscale.data.endpoints : [];
   const tailscaleRows = endpoints.map((endpoint) => (
     <TailscaleEndpointRow
@@ -160,67 +162,32 @@ function EndpointRows() {
       }
     />
   ));
-  if (!supportsVPN) {
-    return <EndpointsSection rows={tailscaleRows} />;
-  }
-  return <OpenVPNAndOpenConnectEndpointRows tailscaleRows={tailscaleRows} />;
-}
-
-function OpenVPNAndOpenConnectEndpointRows(props: { tailscaleRows: ReactNode[] }) {
-  const api = useApi();
-  const openConnect = useStream(api.openConnect);
-  const openVPN = useStream(api.openVPN);
   const rows = [
-    ...props.tailscaleRows,
-    ...openConnect.data.endpoints.map((endpoint) => (
-      <OpenConnectEndpointRow
-        key={`openconnect/${endpoint.endpointTag}`}
-        tag={endpoint.endpointTag}
-        showTag={openConnect.data.endpoints.length > 1}
-      />
-    )),
-    ...openVPN.data.endpoints.map((endpoint) => (
-      <OpenVPNEndpointRow
-        key={`openvpn/${endpoint.endpointTag}`}
-        tag={endpoint.endpointTag}
-        showTag={openVPN.data.endpoints.length > 1}
+    ...tailscaleRows,
+    ...vpnEndpoints.map((endpoint) => (
+      <NavRow
+        key={`vpn/${endpoint.endpointTag}`}
+        icon="route"
+        title={vpnEndpointTitle(endpoint, vpnEndpoints)}
+        onClick={() => navigate(`tools/vpn/${encodeURIComponent(endpoint.endpointTag)}`)}
       />
     )),
   ];
-  return <EndpointsSection rows={rows} />;
-}
-
-function EndpointsSection(props: { rows: ReactNode[] }) {
-  const { t } = useI18n();
-  if (props.rows.length === 0) {
+  if (rows.length === 0) {
     return null;
   }
   return (
     <div>
       <div className="list-section-title">{t("Endpoints")}</div>
-      <div className="nav-list">{props.rows}</div>
+      <div className="nav-list">{rows}</div>
     </div>
   );
 }
 
-function OpenConnectEndpointRow(props: { tag: string; showTag: boolean }) {
-  return (
-    <NavRow
-      icon="route"
-      title={props.showTag && props.tag !== "" ? `OpenConnect: ${props.tag}` : "OpenConnect"}
-      onClick={() => navigate(`tools/openconnect/${encodeURIComponent(props.tag)}`)}
-    />
-  );
-}
-
-function OpenVPNEndpointRow(props: { tag: string; showTag: boolean }) {
-  return (
-    <NavRow
-      icon="route"
-      title={props.showTag && props.tag !== "" ? `OpenVPN: ${props.tag}` : "OpenVPN"}
-      onClick={() => navigate(`tools/openvpn/${encodeURIComponent(props.tag)}`)}
-    />
-  );
+export function vpnEndpointTitle(endpoint: VPNEndpointStatus, endpoints: VPNEndpointStatus[]) {
+  const { endpointTag, protocolName } = endpoint;
+  const multiple = endpoints.some((other) => other !== endpoint && other.protocolName === protocolName);
+  return multiple && endpointTag !== "" ? `${protocolName}: ${endpointTag}` : protocolName;
 }
 
 function TailscaleEndpointRow(props: { endpoint: TailscaleEndpointStatus; title: string }) {
@@ -280,9 +247,8 @@ function UsbipServerRows() {
   const api = useApi();
   const { t } = useI18n();
   const usbip = useStream(api.usbip);
-  const supported = useSupportsCapability("usbip");
   const servers = usbip.data.servers;
-  if (!supported || !usbip.data.loaded || servers.length === 0) {
+  if (!usbip.data.loaded || servers.length === 0) {
     return null;
   }
   return (

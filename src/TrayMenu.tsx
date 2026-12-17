@@ -160,8 +160,8 @@ function TrayMenuContent(props: { host: DesktopHost }) {
   const controller = useSubmenuController();
   useMenuKeyboard(controller, closeMenu);
   const api = useMemo(
-    () => new DaemonApi(TRAY_LOCAL_SERVER, language, host.transport),
-    [host, language],
+    () => new DaemonApi(TRAY_LOCAL_SERVER, language, t, host.transport),
+    [host, language, t],
   );
   const connection = useDaemonConnection(host);
   const serviceStatus = useStream(api.serviceStatus);

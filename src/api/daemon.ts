@@ -1,9 +1,10 @@
 import type { DescMessage, DescMethodBiDiStreaming } from "@bufbuild/protobuf";
 import type { Client, Transport } from "@connectrpc/connect";
-import { Code, ConnectError, createClient } from "@connectrpc/connect";
+import { createClient } from "@connectrpc/connect";
 import { createGrpcWebTransport } from "@connectrpc/connect-web";
 
 import { MIN_API_VERSION } from "../app/capabilities";
+import type { Translate } from "../app/i18n";
 import {
   Connection,
   ConnectionEventType,
@@ -17,9 +18,9 @@ import {
   Status,
   TailscaleEndpointStatus,
   USBIPServerStatus,
-  type OpenConnectEndpointStatus,
-  type OpenVPNEndpointStatus,
+  type VPNEndpointStatus,
 } from "../gen/daemon/started_service_pb";
+import { isLoopbackHost } from "../lib/connectivity";
 import {
   openBidirectionalStream,
   type BidirectionalStream,
@@ -27,6 +28,8 @@ import {
 } from "./bidirectional";
 import { serverConnectUrl, type Server } from "./config";
 import { consumeBatches, StreamStore } from "./stream";
+import { unifiedVPN, type VPNData, type VPNResponse, type VPNService } from "./vpn";
+import { legacyVPN } from "./vpnLegacy";
 
 export const STATUS_HISTORY_LENGTH = 30;
 const LOG_MAX_ENTRIES = 3000;
@@ -34,6 +37,7 @@ const CLOSED_CONNECTIONS_MAX = 1000;
 
 export interface ServiceStatusData {
   status: ServiceStatus | null;
+  serverInfo: ServerInfo | null;
 }
 
 export interface StatusData {
@@ -93,22 +97,30 @@ export interface UsbipData {
   loaded: boolean;
 }
 
-export interface OpenConnectData {
-  endpoints: OpenConnectEndpointStatus[];
-  loaded: boolean;
-}
-
-export interface OpenVPNData {
-  endpoints: OpenVPNEndpointStatus[];
-  loaded: boolean;
-}
-
 export interface ServerInfo {
   version: string;
   apiVersion: number;
 }
 
 const SUBSCRIPTION_INTERVAL = 1_000_000_000n;
+
+export function createRemoteClient(config: Server, language: string) {
+  return createClient(
+    StartedService,
+    createGrpcWebTransport({
+      baseUrl: serverConnectUrl(config.url),
+      interceptors: [
+        (next) => (request) => {
+          request.header.set("Accept-Language", language);
+          if (config.secret) {
+            request.header.set("Authorization", `Bearer ${config.secret}`);
+          }
+          return next(request);
+        },
+      ],
+    }),
+  );
+}
 
 export class DaemonApi {
   readonly config: Server;
@@ -124,38 +136,31 @@ export class DaemonApi {
   readonly connections: StreamStore<ConnectionsData>;
   readonly outbounds: StreamStore<OutboundsData>;
   readonly tailscale: StreamStore<TailscaleData>;
+  readonly vpn: StreamStore<VPNData>;
   readonly usbip: StreamStore<UsbipData>;
-  readonly openConnect: StreamStore<OpenConnectData>;
-  readonly openVPN: StreamStore<OpenVPNData>;
+
+  private vpnService: VPNService;
 
   private logSequence = 0;
-  private versionCache: ServerInfo | null = null;
 
-  constructor(config: Server, language: string, transport?: Transport) {
+  constructor(config: Server, language: string, t: Translate, transport?: Transport) {
     this.config = config;
     this.language = language;
     this.bidirectionalTransport = transport ? withLanguageHeader(transport, language) : undefined;
-    this.client = createClient(
-      StartedService,
-      this.bidirectionalTransport ??
-        createGrpcWebTransport({
-          baseUrl: serverConnectUrl(config.url),
-          interceptors: [
-            (next) => (request) => {
-              request.header.set("Accept-Language", language);
-              if (config.secret) {
-                request.header.set("Authorization", `Bearer ${config.secret}`);
-              }
-              return next(request);
-            },
-          ],
-        }),
-    );
+    this.client = this.bidirectionalTransport
+      ? createClient(StartedService, this.bidirectionalTransport)
+      : createRemoteClient(config, language);
+    const unified = unifiedVPN(this.client);
+    const legacy = legacyVPN(this.client, t);
+    this.vpnService = unified;
     this.serviceStatus = new StreamStore<ServiceStatusData>(
-      () => ({ status: null }),
+      () => ({ status: null, serverInfo: null }),
       async ({ signal, update }) => {
-        for await (const message of this.client.subscribeServiceStatus({}, { signal })) {
-          update((data) => ({ ...data, status: message }));
+        const serverInfo = await this.client.getVersion({}, { signal });
+        this.vpnService = serverInfo.apiVersion >= MIN_API_VERSION.unifiedVPN ? unified : legacy;
+        this.vpn.reconnectNow();
+        for await (const status of this.client.subscribeServiceStatus({}, { signal })) {
+          update(() => ({ status, serverInfo }));
         }
       },
     );
@@ -263,43 +268,23 @@ export class DaemonApi {
       },
     );
 
+    this.vpn = new StreamStore<VPNData>(
+      () => ({ endpoints: [], loaded: false }),
+      (context) => this.vpnService.subscribe(context),
+    );
+
     this.usbip = new StreamStore<UsbipData>(
       () => ({ servers: [], loaded: false }),
       async ({ signal, update }) => {
-        const { apiVersion } = await this.serverInfo();
-        if (apiVersion < MIN_API_VERSION.usbip) {
-          throw new ConnectError(
-            `requires server API version ${MIN_API_VERSION.usbip}`,
-            Code.Unimplemented,
-          );
-        }
         for await (const message of this.client.subscribeUSBIPServerStatus({}, { signal })) {
           update(() => ({ servers: message.servers, loaded: true }));
         }
       },
     );
+  }
 
-    this.openConnect = new StreamStore<OpenConnectData>(
-      () => ({ endpoints: [], loaded: false }),
-      async ({ signal, update }) => {
-        await this.requireApiVersion(MIN_API_VERSION.openVpnAndOpenConnect);
-        for await (const message of this.client.subscribeOpenConnectStatus({}, { signal })) {
-          update(() => ({ endpoints: message.endpoints, loaded: true }));
-        }
-      },
-      true,
-    );
-
-    this.openVPN = new StreamStore<OpenVPNData>(
-      () => ({ endpoints: [], loaded: false }),
-      async ({ signal, update }) => {
-        await this.requireApiVersion(MIN_API_VERSION.openVpnAndOpenConnect);
-        for await (const message of this.client.subscribeOpenVPNStatus({}, { signal })) {
-          update(() => ({ endpoints: message.endpoints, loaded: true }));
-        }
-      },
-      true,
-    );
+  get isLocal(): boolean {
+    return this.bidirectionalTransport !== undefined || isLoopbackHost(new URL(serverConnectUrl(this.config.url)).hostname);
   }
 
   openBidirectionalStream<I extends DescMessage, O extends DescMessage>(
@@ -324,9 +309,8 @@ export class DaemonApi {
     this.connections.retryNow();
     this.outbounds.retryNow();
     this.tailscale.retryNow();
+    this.vpn.retryNow();
     this.usbip.retryNow();
-    this.openConnect.retryNow();
-    this.openVPN.retryNow();
   }
 
   reconnectNow(): void {
@@ -369,21 +353,6 @@ export class DaemonApi {
     await this.client.clearLogs({});
   }
 
-  async serverInfo(): Promise<ServerInfo> {
-    if (!this.versionCache) {
-      const response = await this.client.getVersion({});
-      this.versionCache = { version: response.version, apiVersion: response.apiVersion };
-    }
-    return this.versionCache;
-  }
-
-  private async requireApiVersion(min: number): Promise<void> {
-    const { apiVersion } = await this.serverInfo();
-    if (apiVersion < min) {
-      throw new ConnectError(`requires server API version ${min}`, Code.Unimplemented);
-    }
-  }
-
   async getStartedAt(): Promise<number> {
     const response = await this.client.getStartedAt({});
     return Number(response.startedAt);
@@ -392,6 +361,10 @@ export class DaemonApi {
   async getDeprecatedWarnings(): Promise<DeprecatedWarning[]> {
     const response = await this.client.getDeprecatedWarnings({});
     return response.warnings;
+  }
+
+  submitVPNAuthResponse(endpoint: VPNEndpointStatus, challengeID: string, response: VPNResponse): Promise<void> {
+    return this.vpnService.submit(endpoint, challengeID, response);
   }
 
   async setTailscaleExitNode(endpointTag: string, stableID: string): Promise<void> {

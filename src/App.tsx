@@ -103,8 +103,7 @@ import { TaildropNavBadge, TaildropSendRequestDialog, TaildropView } from "./vie
 import { TailscaleEndpointView } from "./views/TailscaleView";
 import { TailscaleSSHView } from "./views/TerminalView";
 import { UsbipView } from "./views/UsbipView";
-import { OpenConnectView } from "./views/OpenConnectView";
-import { OpenVPNView } from "./views/OpenVPNView";
+import { VPNView, VPNToolbarTitle } from "./views/VPNView";
 import styles from "./App.module.css";
 import { cx } from "./lib/cx";
 
@@ -129,8 +128,7 @@ export type Route =
   | { page: "tools/power-reports" }
   | { page: "tools/power-reports/detail"; name: string; recordedAt: number | null }
   | { page: "tools/power-reports/file"; name: string; file: string; recordedAt: number | null }
-  | { page: "tools/openconnect"; tag: string }
-  | { page: "tools/openvpn"; tag: string }
+  | { page: "tools/vpn"; tag: string }
   | { page: "settings" }
   | { page: "settings/app" }
   | { page: "settings/core" }
@@ -192,10 +190,8 @@ function routeFromHash(locationHash: string): Route {
           return { page: "tools/tailscale", tag: segments[2] ?? "" };
         case "usbip":
           return { page: "tools/usbip", tag: segments[2] ?? "" };
-        case "openconnect":
-          return { page: "tools/openconnect", tag: segments[2] ?? "" };
-        case "openvpn":
-          return { page: "tools/openvpn", tag: segments[2] ?? "" };
+        case "vpn":
+          return { page: "tools/vpn", tag: segments[2] ?? "" };
         case "crash-reports": {
           if (segments[2]) {
             const atParam = query.get("at");
@@ -290,8 +286,7 @@ function isStartedOnlyToolsSubpage(page: string): boolean {
   return (
     page.startsWith("tools/tailscale") ||
     page.startsWith("tools/usbip") ||
-    page.startsWith("tools/openconnect") ||
-    page.startsWith("tools/openvpn")
+    page === "tools/vpn"
   );
 }
 
@@ -327,10 +322,8 @@ function routeTitle(route: Route, t: Translate, language: string): string {
       return "Taildrop";
     case "tools/usbip":
       return route.tag !== "" ? t("USB/IP: {tag}", { tag: route.tag }) : "USB/IP";
-    case "tools/openconnect":
-      return route.tag !== "" ? `OpenConnect: ${route.tag}` : "OpenConnect";
-    case "tools/openvpn":
-      return route.tag !== "" ? `OpenVPN: ${route.tag}` : "OpenVPN";
+    case "tools/vpn":
+      return route.tag;
     case "tools/crash-reports":
       return t("Crash Report");
     case "tools/crash-reports/detail":
@@ -674,15 +667,15 @@ interface ShellProps {
 
 function Shell(props: ShellProps) {
   const host = useDesktopHost();
-  const { language } = useI18n();
+  const { language, t } = useI18n();
   const [generation, setGeneration] = useState(0);
   const api = useMemo(
     () =>
       host !== null && props.desktopLocal === true
-        ? new DaemonApi(props.server, language, host.transport)
-        : new DaemonApi(props.server, language),
+        ? new DaemonApi(props.server, language, t, host.transport)
+        : new DaemonApi(props.server, language, t),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [props.server, host, props.desktopLocal, language, generation],
+    [props.server, host, props.desktopLocal, language, t, generation],
   );
   return (
     <DesktopLocalContext.Provider value={host !== null && props.desktopLocal === true}>
@@ -762,7 +755,7 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
   }, [api]);
 
   const reachable = serviceStatus.phase === "active";
-  const serverInfo = useUnaryOnce(() => api.serverInfo(), reachable);
+  const { serverInfo } = serviceStatus.data;
   const capabilities = useMemo(
     () => makeCapabilities(serverInfo?.apiVersion ?? null),
     [serverInfo],
@@ -789,9 +782,6 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
       (route.page === "tools/tailscale/taildrop" &&
         capabilities.ready &&
         !capabilities.supports("taildrop")) ||
-      ((route.page === "tools/openconnect" || route.page === "tools/openvpn") &&
-        capabilities.ready &&
-        !capabilities.supports("openVpnAndOpenConnect")) ||
       (isLocalReportsPage(route.page) && localHost === null);
     if (invisible) {
       navigate(
@@ -886,13 +876,12 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
       {route.page === "connections" && <ConnectionsView />}
       {route.page === "logs" && <LogsView />}
       {route.page === "tools" && <ToolsView />}
+      {route.page === "tools/vpn" && started && <VPNView tag={route.tag} />}
       {route.page === "tools/network-quality" && <NetworkQualityView />}
       {route.page === "tools/stun" && <STUNTestView />}
       {route.page === "tools/tailscale" && <TailscaleEndpointView tag={route.tag} />}
       {route.page === "tools/tailscale/taildrop" && <TaildropView tag={route.tag} />}
-      {route.page === "tools/usbip" && <UsbipView tag={route.tag} />}
-      {route.page === "tools/openconnect" && <OpenConnectView tag={route.tag} />}
-      {route.page === "tools/openvpn" && <OpenVPNView tag={route.tag} />}
+      {route.page === "tools/usbip" && capabilities.supports("usbip") && <UsbipView tag={route.tag} />}
       {route.page === "tools/crash-reports" && <CrashReportListView />}
       {route.page === "tools/crash-reports/detail" && (
         <CrashReportDetailView name={route.name} crashedAt={route.crashedAt} />
@@ -977,7 +966,7 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
             <div className={styles.sidebarTitlebar} />
             <div className={styles.sidebarBrand}>
               sing-box
-              {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
+              {serverInfo?.version && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
             </div>
             {started ? (
               <>
@@ -994,7 +983,7 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
           <nav className={cx(styles.sidebar, menuOpen && styles.open)}>
             <div className={styles.sidebarBrand}>
               sing-box
-              {serverInfo && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
+              {serverInfo?.version && <span className={styles.sidebarBrandVersion}>{serverInfo.version}</span>}
             </div>
             {navItem("overview", t("Overview"), "dashboard", route.page === "overview")}
             {hasGroups && navItem("groups", t("Groups"), "folder", route.page === "groups")}
@@ -1020,7 +1009,7 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
                     title="Tailscale"
                     taggedTitle={t("Tailscale: {tag}", { tag: route.tag })}
                   />
-                ) : route.page === "tools/usbip" ? (
+                ) : route.page === "tools/usbip" && capabilities.supports("usbip") ? (
                   <EndpointToolbarTitle
                     stream={api.usbip}
                     count={(data) => data.servers.length}
@@ -1028,22 +1017,8 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
                     title="USB/IP"
                     taggedTitle={t("USB/IP: {tag}", { tag: route.tag })}
                   />
-                ) : route.page === "tools/openconnect" ? (
-                  <EndpointToolbarTitle
-                    stream={api.openConnect}
-                    count={(data) => data.endpoints.length}
-                    tag={route.tag}
-                    title="OpenConnect"
-                    taggedTitle={`OpenConnect: ${route.tag}`}
-                  />
-                ) : route.page === "tools/openvpn" ? (
-                  <EndpointToolbarTitle
-                    stream={api.openVPN}
-                    count={(data) => data.endpoints.length}
-                    tag={route.tag}
-                    title="OpenVPN"
-                    taggedTitle={`OpenVPN: ${route.tag}`}
-                  />
+                ) : route.page === "tools/vpn" && started ? (
+                  <VPNToolbarTitle tag={route.tag} />
                 ) : (
                   routeTitle(route, t, language)
                 )
