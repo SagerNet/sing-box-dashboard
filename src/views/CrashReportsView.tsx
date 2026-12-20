@@ -112,6 +112,7 @@ function CrashReportListContent({ host }: { host: DesktopHost }) {
                       <span className={styles.reportOrigin}>
                         <Icon name="computer" size={12} />
                         {t("Local")}
+                        {report.subtype === "leak" && ` · ${t("Leak")}`}
                       </span>
                     </span>
                     <Icon name="keyboard_arrow_right" size={14} />

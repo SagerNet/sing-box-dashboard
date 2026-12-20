@@ -405,6 +405,7 @@ export default {
   "Service is Running": "Tjänsten körs",
   "Debug": "Felsökning",
   "Crash Report": "Kraschrapport",
+  "Leak": "Läcka",
   "Reports": "Rapporter",
   "Delete All": "Radera alla",
   "Empty": "Tomt",

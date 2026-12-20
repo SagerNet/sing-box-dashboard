@@ -405,6 +405,7 @@ export default {
   "Service is Running": "Palvelu on käynnissä",
   "Debug": "Vianetsintä",
   "Crash Report": "Kaatumisraportti",
+  "Leak": "Vuoto",
   "Reports": "Raportit",
   "Delete All": "Poista kaikki",
   "Empty": "Tyhjä",

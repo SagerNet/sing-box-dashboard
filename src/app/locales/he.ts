@@ -405,6 +405,7 @@ export default {
   "Service is Running": "השירות פועל",
   "Debug": "ניפוי באגים",
   "Crash Report": "דוח קריסה",
+  "Leak": "דליפה",
   "Reports": "דוחות",
   "Delete All": "מחיקת הכול",
   "Empty": "ריק",

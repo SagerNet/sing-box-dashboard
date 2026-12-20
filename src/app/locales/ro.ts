@@ -405,6 +405,7 @@ export default {
   "Service is Running": "Serviciul rulează",
   "Debug": "Depanare",
   "Crash Report": "Raport de blocare",
+  "Leak": "Scurgere",
   "Reports": "Rapoarte",
   "Delete All": "Ștergeți tot",
   "Empty": "Gol",
