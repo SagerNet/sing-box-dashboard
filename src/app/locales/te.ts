@@ -401,6 +401,7 @@ export default {
   "Service is Running": "సర్వీస్ రన్ అవుతోంది",
   "Debug": "డీబగ్",
   "Crash Report": "క్రాష్ రిపోర్ట్",
+  "Leak": "లీక్",
   "Reports": "రిపోర్ట్‌లు",
   "Delete All": "అన్నీ తొలగించండి",
   "Empty": "ఖాళీ",

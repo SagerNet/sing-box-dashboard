@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Служба працює",
   "Debug": "Налагодження",
   "Crash Report": "Звіт про збій",
+  "Leak": "Витік",
   "Reports": "Звіти",
   "Delete All": "Видалити все",
   "Empty": "Порожньо",

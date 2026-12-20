@@ -401,6 +401,7 @@ export default {
   "Service is Running": "سروس چل رہی ہے",
   "Debug": "ڈیبگ",
   "Crash Report": "کریش رپورٹ",
+  "Leak": "لیک",
   "Reports": "رپورٹس",
   "Delete All": "سب حذف کریں",
   "Empty": "خالی",

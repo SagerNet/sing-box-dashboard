@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Hizmet Çalışıyor",
   "Debug": "Hata Ayıklama",
   "Crash Report": "Çökme Raporu",
+  "Leak": "Sızıntı",
   "Reports": "Raporlar",
   "Delete All": "Tümünü Sil",
   "Empty": "Boş",

@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Storitev deluje",
   "Debug": "Odpravljanje napak",
   "Crash Report": "Poročilo o zrušitvi",
+  "Leak": "Uhajanje",
   "Reports": "Poročila",
   "Delete All": "Izbriši vse",
   "Empty": "Prazno",

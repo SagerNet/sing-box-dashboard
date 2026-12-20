@@ -15,6 +15,8 @@ export function crashReportFileDisplayName(name: string, t: Translate): string {
       return t("Metadata");
     case "native.log":
       return t("Crash Report");
+    case "leak.txt":
+      return t("Leak");
     case "go.log":
       return t("Go Crash Log");
     case "configuration.json":

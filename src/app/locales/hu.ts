@@ -401,6 +401,7 @@ export default {
   "Service is Running": "A szolgáltatás fut",
   "Debug": "Hibakeresés",
   "Crash Report": "Összeomlási jelentés",
+  "Leak": "Szivárgás",
   "Reports": "Jelentések",
   "Delete All": "Összes törlése",
   "Empty": "Üres",

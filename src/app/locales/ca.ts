@@ -401,6 +401,7 @@ export default {
   "Service is Running": "El servei s’està executant",
   "Debug": "Depuració",
   "Crash Report": "Informe d’error",
+  "Leak": "Fuita",
   "Reports": "Informes",
   "Delete All": "Elimina-ho tot",
   "Empty": "Buit",

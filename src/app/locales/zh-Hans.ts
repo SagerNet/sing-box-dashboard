@@ -401,6 +401,7 @@ export default {
   "Service is Running": "服务正在运行",
   "Debug": "调试",
   "Crash Report": "崩溃报告",
+  "Leak": "泄漏",
   "Reports": "报告",
   "Delete All": "全部删除",
   "Empty": "空",

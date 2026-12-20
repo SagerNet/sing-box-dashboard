@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Il servizio è in esecuzione",
   "Debug": "Debug",
   "Crash Report": "Report sui crash",
+  "Leak": "Perdita",
   "Reports": "Report",
   "Delete All": "Elimina tutto",
   "Empty": "Vuoto",

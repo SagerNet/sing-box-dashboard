@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Қызмет жұмыс істеп тұр",
   "Debug": "Ақауларды түзету",
   "Crash Report": "Ақау туралы есеп",
+  "Leak": "Ағып кету",
   "Reports": "Есептер",
   "Delete All": "Барлығын жою",
   "Empty": "Бос",

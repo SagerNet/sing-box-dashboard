@@ -401,6 +401,7 @@ export default {
   "Service is Running": "서비스가 실행 중임",
   "Debug": "디버그",
   "Crash Report": "충돌 보고서",
+  "Leak": "누수",
   "Reports": "보고서",
   "Delete All": "모두 삭제",
   "Empty": "비어 있음",

@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Dịch vụ đang chạy",
   "Debug": "Gỡ lỗi",
   "Crash Report": "Báo cáo sự cố",
+  "Leak": "Rò rỉ",
   "Reports": "Báo cáo",
   "Delete All": "Xóa tất cả",
   "Empty": "Trống",

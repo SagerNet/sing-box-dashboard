@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Usluga radi",
   "Debug": "Otklanjanje pogrešaka",
   "Crash Report": "Izvješće o rušenju",
+  "Leak": "Curenje",
   "Reports": "Izvješća",
   "Delete All": "Obriši sve",
   "Empty": "Prazno",

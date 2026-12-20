@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Paslauga veikia",
   "Debug": "Derinimas",
   "Crash Report": "Strigties ataskaita",
+  "Leak": "Nutekėjimas",
   "Reports": "Ataskaitos",
   "Delete All": "Ištrinti viską",
   "Empty": "Tuščia",

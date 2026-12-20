@@ -401,6 +401,7 @@ export default {
   "Service is Running": "سرویس در حال اجراست",
   "Debug": "اشکال‌زدایی",
   "Crash Report": "گزارش خرابی",
+  "Leak": "نشت",
   "Reports": "گزارش‌ها",
   "Delete All": "حذف همه",
   "Empty": "خالی",

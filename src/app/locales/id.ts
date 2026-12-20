@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Layanan Sedang Berjalan",
   "Debug": "Debug",
   "Crash Report": "Laporan Kerusakan",
+  "Leak": "Kebocoran",
   "Reports": "Laporan",
   "Delete All": "Hapus Semua",
   "Empty": "Kosong",

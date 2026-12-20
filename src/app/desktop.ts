@@ -73,6 +73,7 @@ export interface DesktopCrashReport {
   name: string;
   crashedAt: number;
   isRead: boolean;
+  subtype: string;
 }
 
 export interface DesktopCrashReportFile {

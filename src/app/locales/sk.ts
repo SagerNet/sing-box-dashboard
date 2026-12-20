@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Služba beží",
   "Debug": "Ladenie",
   "Crash Report": "Hlásenie o páde",
+  "Leak": "Únik",
   "Reports": "Hlásenia",
   "Delete All": "Vymazať všetko",
   "Empty": "Prázdne",

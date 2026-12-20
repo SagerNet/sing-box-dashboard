@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Η υπηρεσία εκτελείται",
   "Debug": "Αποσφαλμάτωση",
   "Crash Report": "Αναφορά σφάλματος",
+  "Leak": "Διαρροή",
   "Reports": "Αναφορές",
   "Delete All": "Διαγραφή όλων",
   "Empty": "Κενό",

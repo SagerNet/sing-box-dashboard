@@ -401,6 +401,7 @@ export default {
   "Service is Running": "Tjenesten kører",
   "Debug": "Fejlfinding",
   "Crash Report": "Nedbrudsrapport",
+  "Leak": "Lækage",
   "Reports": "Rapporter",
   "Delete All": "Slet alle",
   "Empty": "Tom",
