@@ -27,6 +27,7 @@
 
 .toolbar :global(button),
 .toolbar :global(a),
+.toolbar :global(.menu),
 .toolbar :global(.select) {
   -webkit-app-region: no-drag;
 }
