@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { navigate, useIsMobile } from "../app/context";
 import { useDesktopHost } from "../app/desktop";
 import { useI18n } from "../app/i18n";
 import { Button, Dialog, Field, Toggle } from "../components/ui";
-import type { TailscalePeer } from "../gen/daemon/started_service_pb";
+import type { TailscaleEndpointStatus, TailscalePeer } from "../gen/daemon/started_service_pb";
 import {
   buildSSHSession,
   loadSSHPrefs,
@@ -17,13 +17,22 @@ import {
 } from "../lib/tailscaleSSH";
 import { TerminalOverlay } from "./TerminalView";
 
-export function useTailscaleSSH(tag: string) {
+export function useTailscaleSSH(endpoint?: TailscaleEndpointStatus) {
   const desktop = useDesktopHost();
   const isMobile = useIsMobile();
   const [promptPeer, setPromptPeer] = useState<TailscalePeer | null>(null);
   const [mobileSession, setMobileSession] = useState<SSHSessionOptions | null>(null);
+  const running = endpoint?.backendState === "Running";
+  useEffect(() => {
+    if (!running) {
+      setPromptPeer(null);
+      setMobileSession(null);
+    }
+  }, [running]);
 
   const openSession = (peer: TailscalePeer, username: string, terminalType: string) => {
+    if (!running) return;
+    const tag = endpoint.endpointTag;
     const path = sshSessionPath(tag, peer.stableID, username, terminalType);
     if (desktop) {
       desktop.terminal.openWindow(path);
@@ -49,7 +58,7 @@ export function useTailscaleSSH(tag: string) {
     }
   };
 
-  const element = (
+  const element = running && (
     <>
       {promptPeer && (
         <SSHPrompt
@@ -65,7 +74,7 @@ export function useTailscaleSSH(tag: string) {
       )}
       {mobileSession && (
         <TerminalOverlay
-          tag={tag}
+          tag={mobileSession.endpointTag}
           initialSession={mobileSession}
           onClose={() => setMobileSession(null)}
         />

@@ -59,12 +59,19 @@ export function TailscaleSSHView(props: {
   terminalType: string;
 }) {
   const api = useApi();
+  const desktop = useDesktopHost();
   const { t } = useI18n();
   const tailscale = useStream(api.tailscale);
 
   const endpoint = tailscale.data.endpoints.find((entry) => entry.endpointTag === props.tag);
   const peer = allPeers(endpoint).find((entry) => entry.stableID === props.peerID);
+  useEffect(() => {
+    if (endpoint?.backendState !== "Stopped") return;
+    if (desktop) desktop.terminal.closeWindow();
+    else location.replace(`#/tools/tailscale/${encodeURIComponent(props.tag)}`);
+  }, [desktop, endpoint?.backendState, props.tag]);
 
+  if (endpoint?.backendState === "Stopped") return null;
   if (!peer) {
     return (
       <div className="page page-full terminal-page">

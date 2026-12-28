@@ -167,8 +167,9 @@ function EndpointRows() {
     ...vpnEndpoints.map((endpoint) => (
       <NavRow
         key={`vpn/${endpoint.endpointTag}`}
-        icon="route"
+        icon={endpoint.endpointType === "netbird" ? "hub" : "route"}
         title={vpnEndpointTitle(endpoint, vpnEndpoints)}
+        detail={endpoint.endpointType === "netbird" && endpoint.state === "suspended" ? endpoint.stateText : undefined}
         onClick={() => navigate(`tools/vpn/${encodeURIComponent(endpoint.endpointTag)}`)}
       />
     )),
@@ -193,8 +194,8 @@ export function vpnEndpointTitle(endpoint: VPNEndpointStatus, endpoints: VPNEndp
 function TailscaleEndpointRow(props: { endpoint: TailscaleEndpointStatus; title: string }) {
   const api = useApi();
   const { t } = useI18n();
-  const ssh = useTailscaleSSH(props.endpoint.endpointTag);
-  const sshPeers = allPeers(props.endpoint).filter(peerSSHAvailable);
+  const ssh = useTailscaleSSH(props.endpoint);
+  const sshPeers = props.endpoint.backendState === "Running" ? allPeers(props.endpoint).filter(peerSSHAvailable) : [];
   const supportsTaildrop = useSupportsCapability("taildrop");
   const unreadCount = supportsTaildrop ? props.endpoint.unreadFileCount : 0;
   const hasFailedSend = useTaildropSendSessions(api, props.endpoint.endpointTag).some(
@@ -227,7 +228,9 @@ function TailscaleEndpointRow(props: { endpoint: TailscaleEndpointStatus; title:
         icon="hub"
         title={props.title}
         detail={
-          hasFailedSend ? (
+          props.endpoint.backendState === "Stopped" ? (
+            props.endpoint.stateText
+          ) : hasFailedSend ? (
             <Badge tone="danger">!</Badge>
           ) : unreadCount > 0 ? (
             <Badge tone="accent">{unreadCount}</Badge>

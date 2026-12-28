@@ -124,6 +124,13 @@ export function formatRelativeTime(timestampMs: number, nowMs: number, locale?: 
 
 export type DelayTone = "neutral" | "good" | "medium" | "bad";
 
+export const VPN_STATE_TONES: Record<string, DelayTone> = {
+  connecting: "medium",
+  "auth-pending": "bad",
+  connected: "good",
+  error: "bad",
+};
+
 export function urlTestDelayTone(delay: number): DelayTone {
   if (delay <= 0) {
     return "neutral";
@@ -158,6 +165,7 @@ const PROXY_DISPLAY_TYPES: Record<string, string> = {
   hysteria2: "Hysteria2",
   anytls: "AnyTLS",
   tailscale: "Tailscale",
+  netbird: "NetBird",
   selector: "Selector",
   urltest: "URLTest",
 };

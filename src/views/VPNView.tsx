@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 
-import { formatRelativeTime, type DelayTone } from "../api/format";
+import { formatRelativeTime, VPN_STATE_TONES } from "../api/format";
 import { useStream } from "../api/stream";
 import { useApi, useNow } from "../app/context";
 import { showError } from "../app/errorStore";
@@ -8,16 +8,10 @@ import { useI18n } from "../app/i18n";
 import { StreamStates } from "../components/StreamBanner";
 import { CopyValue, DataLine, StateDot } from "../components/ui";
 import type { VPNTunnelInfo } from "../gen/daemon/started_service_pb";
+import { NetBirdView } from "./NetBirdView";
 import { ToolsPageHeader, vpnEndpointTitle } from "./ToolsView";
 import { VPNAuthView } from "./VPNAuthView";
 import styles from "./VPNView.module.css";
-
-const STATE_TONES: Record<string, DelayTone> = {
-  connecting: "medium",
-  "auth-pending": "bad",
-  connected: "good",
-  error: "bad",
-};
 
 export function VPNToolbarTitle({ tag }: { tag: string }) {
   const api = useApi();
@@ -40,9 +34,14 @@ export function VPNView({ tag }: { tag: string }) {
     }
   }, [error]);
 
+  const title = endpoint ? vpnEndpointTitle(endpoint, endpoints) : tag;
+  if (endpoint?.endpointType === "netbird") {
+    return <NetBirdView key={tag} tag={tag} title={title} />;
+  }
+
   return (
     <div className="page">
-      <ToolsPageHeader title={endpoint ? vpnEndpointTitle(endpoint, endpoints) : tag} />
+      <ToolsPageHeader title={title} />
       <StreamStates
         snapshot={status}
         loaded={loaded}
@@ -59,7 +58,7 @@ export function VPNView({ tag }: { tag: string }) {
                 label={t("State")}
                 value={
                   <span className={styles.stateValue}>
-                    <StateDot tone={STATE_TONES[endpoint.state] ?? "neutral"} />
+                    <StateDot tone={VPN_STATE_TONES[endpoint.state] ?? "neutral"} />
                     {endpoint.stateText}
                   </span>
                 }

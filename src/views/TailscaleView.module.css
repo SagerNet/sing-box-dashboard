@@ -6,45 +6,9 @@
   overflow-wrap: anywhere;
 }
 
-.peer-list {
-  overflow: hidden;
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-card);
-  box-shadow: var(--shadow-card);
-}
-
-.peer-item {
-  display: flex;
-  align-items: center;
-}
-
-.peer-item + .peer-item {
-  border-top: 1px solid var(--border);
-}
-
 .peer-item-drop-target {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 2px var(--accent);
-}
-
-.peer-item-main {
-  display: flex;
-  flex: 1;
-  gap: var(--space-10);
-  align-items: center;
-  min-width: 0;
-  padding: var(--space-12) var(--space-14);
-  font-size: var(--text-base);
-  color: inherit;
-  text-align: start;
-  cursor: pointer;
-  background: transparent;
-  border: 0;
-}
-
-.peer-item-main:hover {
-  background: var(--hover);
 }
 
 .peer-menu {

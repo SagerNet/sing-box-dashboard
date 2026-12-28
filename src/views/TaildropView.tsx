@@ -77,11 +77,9 @@ export function TaildropNavBadge() {
   const api = useApi();
   const tailscale = useStream(api.tailscale);
   const failed = useTaildropSendFailures(api);
-  const count = tailscale.data.endpoints.reduce(
-    (total, endpoint) => total + endpoint.unreadFileCount,
-    0,
-  );
-  if (failed.length > 0) {
+  const running = tailscale.data.endpoints.filter((endpoint) => endpoint.backendState === "Running");
+  const count = running.reduce((total, endpoint) => total + endpoint.unreadFileCount, 0);
+  if (failed.some((session) => running.some((endpoint) => endpoint.endpointTag === session.endpointTag))) {
     return <Badge tone="danger">!</Badge>;
   }
   if (count === 0) {
@@ -96,7 +94,19 @@ interface TaildropInboxData {
   loaded: boolean;
 }
 
-export function TaildropView(props: { tag: string }) {
+export function TaildropView({ tag }: { tag: string }) {
+  const api = useApi();
+  const tailscale = useStream(api.tailscale);
+  const { endpoints, loaded } = tailscale.data;
+  const running = endpoints.some((endpoint) => endpoint.endpointTag === tag && endpoint.backendState === "Running");
+  useEffect(() => {
+    if (loaded && !running) location.replace(`#/tools/tailscale/${encodeURIComponent(tag)}`);
+  }, [loaded, running, tag]);
+  if (!loaded) return <EmptyState><Spinner /></EmptyState>;
+  return running ? <TaildropInbox tag={tag} /> : null;
+}
+
+function TaildropInbox(props: { tag: string }) {
   const api = useApi();
   const { t } = useI18n();
   const now = useNow(30_000);
@@ -135,10 +145,7 @@ export function TaildropView(props: { tag: string }) {
   }, [api, props.tag, inbox.data.loaded, empty]);
 
   useEffect(() => {
-    if (!inbox.data.loaded || !empty) {
-      return;
-    }
-    navigate(endpointPath);
+    if (inbox.data.loaded && empty) navigate(endpointPath);
   }, [inbox.data.loaded, empty, endpointPath]);
 
   const terminalError =
@@ -589,7 +596,7 @@ function SendRequestFlow(props: {
 
   const started = serviceStatus.data.status?.status === ServiceStatus_Type.STARTED;
   const targets = tailscale.data.endpoints
-    .filter((endpoint) => endpoint.canShareFiles)
+    .filter((endpoint) => endpoint.backendState === "Running" && endpoint.canShareFiles)
     .map((endpoint) => ({
       endpoint,
       peers: allPeers(endpoint).filter((peer) => peer.online && peer.canReceiveFiles),
