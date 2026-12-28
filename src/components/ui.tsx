@@ -1139,14 +1139,16 @@ export function CopyValue(props: { value: string; className?: string }) {
   return (
     <span className={cx("copy-value", props.className)}>
       <span>{props.value}</span>
-      <IconButton
-        title={t("Copy")}
-        onClick={() => {
-          void navigator.clipboard.writeText(props.value).catch(showError);
-        }}
-      >
-        <Icon name="content_copy" size={13} />
-      </IconButton>
+      {navigator.clipboard && (
+        <IconButton
+          title={t("Copy")}
+          onClick={() => {
+            void navigator.clipboard.writeText(props.value).catch(showError);
+          }}
+        >
+          <Icon name="content_copy" size={13} />
+        </IconButton>
+      )}
     </span>
   );
 }

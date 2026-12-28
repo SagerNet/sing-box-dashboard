@@ -1218,6 +1218,10 @@ button.settings-row:focus-visible {
   align-items: center;
 }
 
+.copy-value > span:only-child {
+  user-select: all;
+}
+
 .row-actions {
   display: flex;
   flex-wrap: wrap;
