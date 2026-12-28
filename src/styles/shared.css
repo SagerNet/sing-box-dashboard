@@ -1307,6 +1307,10 @@ button.settings-row:focus-visible {
       padding: var(--space-14);
     }
 
+  .nav-lines {
+      margin: calc(var(--space-14) * -1);
+    }
+
   .button.small {
       height: 28px;
     }
