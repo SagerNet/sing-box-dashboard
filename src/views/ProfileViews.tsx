@@ -7,6 +7,7 @@ import type { DesktopHost, DesktopProfile, DesktopProfileType } from "../app/des
 import { useDesktopProfiles } from "../app/desktop";
 import { showError } from "../app/errorStore";
 import { useI18n } from "../app/i18n";
+import { useLatestRef } from "../app/useLatest";
 import { DesktopToolbar } from "../components/DesktopToolbar";
 import { Icon } from "../components/Icon";
 import type { JsonEditorHandle, JsonEditorSchema } from "../components/JsonEditor";
@@ -14,12 +15,14 @@ import {
   Button,
   Card,
   Dialog,
+  EmptyState,
   Field,
   IconButton,
   MenuItem,
   OthersMenu,
   QRCode,
   Select,
+  Spinner,
   SubMenu,
   Switch,
   Toggle,
@@ -619,7 +622,8 @@ export function ProfileContentWindow(props: {
   const [schema, setSchema] = useState<JsonEditorSchema | null>(null);
   const contentRef = useRef<string | null>(null);
   const savedContentRef = useRef<string | null>(null);
-  const editorRef = useRef<JsonEditorHandle>(null);
+  const [editor, setEditor] = useState<JsonEditorHandle | null>(null);
+  const editorRef = useLatestRef(editor);
   const checkSchedulerRef = useRef<CheckScheduler | null>(null);
   if (checkSchedulerRef.current === null) {
     checkSchedulerRef.current = createCheckScheduler({
@@ -688,16 +692,13 @@ export function ProfileContentWindow(props: {
     checkScheduler.schedule();
   };
 
-  const format = () => {
-    if (content === null) {
-      return;
-    }
+  const format = (editor: JsonEditorHandle, content: string) => {
     setBusy(true);
     host.configuration
       .format(content)
       .then((formatted) => {
         if (formatted !== content) {
-          editorRef.current?.replaceAll(formatted);
+          editor.replaceAll(formatted);
         }
         setCheckError(null);
       })
@@ -753,13 +754,18 @@ export function ProfileContentWindow(props: {
     document.title = title;
   }, [title]);
 
+  const loading = (
+    <EmptyState>
+      <Spinner />
+    </EmptyState>
+  );
   return (
     <div className={styles.profileEditorWindow}>
       <DesktopToolbar
         window
         title={title}
         titleControls={
-          props.readOnly ? undefined : (
+          props.readOnly || content === null ? undefined : (
             <IconButton
               title={t("Save")}
               aria-label={t("Save")}
@@ -771,11 +777,10 @@ export function ProfileContentWindow(props: {
           )
         }
         controls={
-          props.readOnly ? (
+          props.readOnly && content !== null ? (
             <Button
-              disabled={content === null}
               onClick={() => {
-                void navigator.clipboard.writeText(content ?? "").catch(() => {});
+                void navigator.clipboard.writeText(content).catch(() => {});
               }}
             >
               {t("Copy")}
@@ -785,11 +790,11 @@ export function ProfileContentWindow(props: {
       />
       <main className={styles.profileEditorContent}>
         {savedContent === null ? (
-          <div className={styles.profileEditor} />
+          loading
         ) : (
-          <Suspense fallback={<div className={styles.profileEditor} />}>
+          <Suspense fallback={loading}>
             <JsonEditor
-              ref={editorRef}
+              ref={setEditor}
               className={styles.profileEditor}
               initialValue={savedContent}
               readOnly={props.readOnly}
@@ -812,7 +817,7 @@ export function ProfileContentWindow(props: {
             </IconButton>
           </div>
         )}
-        {!props.readOnly && savedContent !== null && (
+        {!props.readOnly && content !== null && editor !== null && (
           <div className={styles.editorToolbar} role="toolbar" aria-label={t("Edit Content")}>
             <button
               type="button"
@@ -821,7 +826,7 @@ export function ProfileContentWindow(props: {
               aria-label={t("Undo")}
               disabled={!canUndo}
               onPointerDown={(event) => event.preventDefault()}
-              onClick={() => editorRef.current?.undo()}
+              onClick={() => editor.undo()}
             >
               <Icon name="undo" size={16} />
             </button>
@@ -832,7 +837,7 @@ export function ProfileContentWindow(props: {
               aria-label={t("Redo")}
               disabled={!canRedo}
               onPointerDown={(event) => event.preventDefault()}
-              onClick={() => editorRef.current?.redo()}
+              onClick={() => editor.redo()}
             >
               <Icon name="redo" size={16} />
             </button>
@@ -841,7 +846,7 @@ export function ProfileContentWindow(props: {
               className={styles.editorKey}
               disabled={busy}
               onPointerDown={(event) => event.preventDefault()}
-              onClick={format}
+              onClick={() => format(editor, content)}
             >
               {t("Format")}
             </button>
@@ -852,7 +857,7 @@ export function ProfileContentWindow(props: {
                 type="button"
                 className={cx(styles.editorKey, styles.editorSymbol)}
                 onPointerDown={(event) => event.preventDefault()}
-                onClick={() => editorRef.current?.insertSymbol(symbol)}
+                onClick={() => editor.insertSymbol(symbol)}
               >
                 {symbol}
               </button>

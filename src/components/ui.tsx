@@ -747,11 +747,16 @@ export function MenuLabel(props: { children: ReactNode }) {
   return <div className="menu-label">{props.children}</div>;
 }
 
-export function SubMenu(props: { label: ReactNode; icon?: IconName; children: ReactNode }) {
+export function SubMenu(props: {
+  label: ReactNode;
+  icon?: IconName;
+  disabled?: boolean;
+  children: ReactNode;
+}) {
   const id = useId();
   const group = useContext(SubMenuGroupContext);
   const [localOpen, setLocalOpen] = useState(false);
-  const open = group ? group.openId === id : localOpen;
+  const open = !props.disabled && (group ? group.openId === id : localOpen);
   const setOpen = (next: boolean) => {
     if (!group) {
       setLocalOpen(() => next);
@@ -765,7 +770,7 @@ export function SubMenu(props: { label: ReactNode; icon?: IconName; children: Re
     <div
       className="submenu"
       onPointerEnter={(event) => {
-        if (event.pointerType === "mouse") {
+        if (!props.disabled && event.pointerType === "mouse") {
           setOpen(true);
         }
       }}
@@ -778,6 +783,7 @@ export function SubMenu(props: { label: ReactNode; icon?: IconName; children: Re
       <button
         type="button"
         className="menu-item"
+        disabled={props.disabled}
         onClick={(event) => {
           event.stopPropagation();
           setOpen(!open);

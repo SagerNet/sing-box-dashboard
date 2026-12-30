@@ -160,6 +160,7 @@ export function LogsView() {
             <IconButton
               active={paused}
               title={paused ? t("Resume scrolling") : t("Pause scrolling")}
+              disabled={!paused && logs.data.entries.length === 0}
               onClick={togglePause}
             >
               <Icon name={paused ? "play_arrow" : "pause"} />
@@ -179,7 +180,7 @@ export function LogsView() {
                   </MenuItem>
                 ))}
               </SubMenu>
-              <SubMenu label={t("Save")} icon="save">
+              <SubMenu label={t("Save")} icon="save" disabled={filtered.length === 0}>
                 <MenuItem
                   icon="content_copy"
                   onSelect={() => void navigator.clipboard.writeText(logsText()).catch(showError)}

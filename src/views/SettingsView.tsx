@@ -7,6 +7,7 @@ import {
   serverDisplayName,
   upsertServer,
   type Server,
+  type ServerStorageStatus,
   type ServersState,
 } from "../api/config";
 import { formatBytes } from "../api/format";
@@ -1050,12 +1051,23 @@ export function TerminalThemePickerView(props: { scheme: Scheme }) {
 
 export function ServersView(props: {
   serversState: ServersState;
+  serversStatus: ServerStorageStatus;
   onServersChange: (state: ServersState) => void;
 }) {
   const { t } = useI18n();
   const host = useDesktopHost();
   const { servers } = props.serversState;
   const [editing, setEditing] = useState<Server | "new" | null>(null);
+  const title = host !== null ? t("Remote Control") : t("Servers");
+
+  if (props.serversStatus !== "ready") {
+    return (
+      <div className="page">
+        <SettingsPageHeader title={title} />
+        {props.serversStatus === "loading" && <Spinner />}
+      </div>
+    );
+  }
 
   const saveServer = (server: Server) => {
     props.onServersChange(upsertServer(props.serversState, server));
@@ -1070,7 +1082,7 @@ export function ServersView(props: {
   return (
     <div className="page">
       <SettingsPageHeader
-        title={host !== null ? t("Remote Control") : t("Servers")}
+        title={title}
         action={
           <IconButton
             aria-label={t("New Server")}

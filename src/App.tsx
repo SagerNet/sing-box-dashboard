@@ -5,6 +5,7 @@ import {
   saveServersState,
   serverDisplayName,
   type Server,
+  type ServerStorageStatus,
   type ServersState,
 } from "./api/config";
 import { DaemonApi } from "./api/daemon";
@@ -399,6 +400,9 @@ function useAppState(desktop: DesktopHost | null = null) {
   const [serversState, setServersState] = useState<ServersState>(() =>
     desktop === null ? loadServersState() : { servers: [], activeId: null },
   );
+  const [serversStatus, setServersStatus] = useState<ServerStorageStatus>(
+    desktop === null ? "ready" : "loading",
+  );
   const [theme, setTheme] = useState<ThemePreference>(() => loadThemePreference());
   const [accent, setAccent] = useState<AccentPreference>(() => loadAccentPreference());
   const locationHash = useSyncExternalStore(
@@ -407,7 +411,6 @@ function useAppState(desktop: DesktopHost | null = null) {
     locationHashSnapshot,
   );
   const route = useMemo(() => routeFromHash(locationHash), [locationHash]);
-  const serversReady = useRef(desktop === null);
 
   useEffect(() => {
     applyTheme(theme);
@@ -423,17 +426,21 @@ function useAppState(desktop: DesktopHost | null = null) {
     if (desktop === null) {
       return;
     }
-    serversReady.current = false;
     let stale = false;
     void desktop.servers
       .load()
       .then((storedState) => {
         if (!stale) {
-          serversReady.current = true;
           setServersState(() => storedState);
+          setServersStatus("ready");
         }
       })
-      .catch(showError);
+      .catch((error) => {
+        if (!stale) {
+          setServersStatus("error");
+          showError(error);
+        }
+      });
     return () => {
       stale = true;
     };
@@ -443,10 +450,6 @@ function useAppState(desktop: DesktopHost | null = null) {
     if (desktop === null) {
       saveServersState(next);
     } else {
-      if (!serversReady.current) {
-        showError(new Error("Server storage is not available"));
-        return;
-      }
       void desktop.servers.save(next).catch(showError);
     }
     setServersState(() => next);
@@ -462,7 +465,10 @@ function useAppState(desktop: DesktopHost | null = null) {
     setAccent(() => next);
   };
 
-  return { serversState, updateServers, theme, updateTheme, accent, updateAccent, route };
+  return {
+    serversState, serversStatus, updateServers,
+    theme, updateTheme, accent, updateAccent, route,
+  };
 }
 
 function WebApp() {
@@ -500,6 +506,7 @@ function WebApp() {
       key={activeServer.id}
       server={activeServer}
       serversState={state.serversState}
+      serversStatus={state.serversStatus}
       onServersChange={state.updateServers}
       route={state.route}
       theme={state.theme}
@@ -535,17 +542,16 @@ function DesktopApp(props: { host: DesktopHost }) {
     setActiveId(() => id);
   };
 
-  const servers = state.serversState.servers;
+  const { serversState, serversStatus } = state;
+  const activeServer =
+    serversState.servers.find((server) => server.id === activeId) ?? DESKTOP_LOCAL_SERVER;
+  const local = activeServer.id === DESKTOP_LOCAL_SERVER.id;
   useEffect(() => {
-    if (activeId !== DESKTOP_LOCAL_SERVER.id && !servers.some((server) => server.id === activeId)) {
+    if (serversStatus === "ready" && local && activeId !== DESKTOP_LOCAL_SERVER.id) {
       saveStoredString(DESKTOP_ACTIVE_KEY, DESKTOP_LOCAL_SERVER.id);
       setActiveId(DESKTOP_LOCAL_SERVER.id);
     }
-  }, [activeId, servers]);
-
-  const activeServer =
-    state.serversState.servers.find((server) => server.id === activeId) ?? DESKTOP_LOCAL_SERVER;
-  const local = activeServer.id === DESKTOP_LOCAL_SERVER.id;
+  }, [activeId, local, serversStatus]);
 
   const picker = (
     <DesktopServerPicker
@@ -566,16 +572,20 @@ function DesktopApp(props: { host: DesktopHost }) {
     );
   }
 
-  if (local && connection.phase !== "connected") {
-    if (!connectionHasResolved) {
-      return (
-        <div className={styles.desktopRoot}>
-          <div className={styles.desktopConnectingView}>
-            <Spinner className={styles.connectingSpinner} />
-          </div>
+  if (
+    (activeId !== DESKTOP_LOCAL_SERVER.id && serversStatus === "loading") ||
+    (local && !connectionHasResolved)
+  ) {
+    return (
+      <div className={styles.desktopRoot}>
+        <div className={styles.desktopConnectingView}>
+          <Spinner className={styles.connectingSpinner} />
         </div>
-      );
-    }
+      </div>
+    );
+  }
+
+  if (local && connection.phase !== "connected") {
     return (
       <div className={styles.desktopRoot}>
         <DesktopToolbar window picker={picker} />
@@ -608,6 +618,7 @@ function DesktopApp(props: { host: DesktopHost }) {
               }
         }
         serversState={state.serversState}
+        serversStatus={serversStatus}
         onServersChange={state.updateServers}
         route={state.route}
         theme={state.theme}
@@ -652,6 +663,7 @@ interface ShellProps {
   desktopPicker?: React.ReactNode;
   onExitRemote?: (alert?: string) => void;
   serversState: ServersState;
+  serversStatus: ServerStorageStatus;
   onServersChange: (state: ServersState) => void;
   route: Route;
   theme: ThemePreference;
@@ -925,7 +937,11 @@ function ShellContent(props: ShellProps & { onRetry: () => void }) {
         <TerminalThemeEditorView scheme={route.scheme} />
       )}
       {route.page === "settings/servers" && (
-        <ServersView serversState={props.serversState} onServersChange={props.onServersChange} />
+        <ServersView
+          serversState={props.serversState}
+          serversStatus={props.serversStatus}
+          onServersChange={props.onServersChange}
+        />
       )}
     </main>
   );

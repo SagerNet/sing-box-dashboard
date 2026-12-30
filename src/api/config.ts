@@ -12,6 +12,8 @@ export interface ServersState {
   activeId: string | null;
 }
 
+export type ServerStorageStatus = "loading" | "ready" | "error";
+
 const STORAGE_KEY = "servers";
 const LEGACY_STORAGE_KEY = "server";
 

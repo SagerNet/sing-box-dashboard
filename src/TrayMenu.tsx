@@ -178,7 +178,7 @@ function TrayMenuContent(props: { host: DesktopHost }) {
   });
 
   const connected = connection.phase === "connected";
-  const statusType = serviceStatus.data.status?.status ?? ServiceStatus_Type.IDLE;
+  const statusType = serviceStatus.data.status?.status;
   const started = statusType === ServiceStatus_Type.STARTED;
   const switchOn =
     started ||
@@ -254,7 +254,7 @@ function TrayMenuContent(props: { host: DesktopHost }) {
         <div className={styles.panel} data-tray-panel>
           <div className={styles.header}>
             <span className={styles.title}>sing-box</span>
-            {connected ? (
+            {connected && serviceStatus.data.status !== null ? (
               <Switch
                 label={t("Service")}
                 value={switchOn}

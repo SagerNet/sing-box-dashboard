@@ -1,4 +1,4 @@
-import { useEffect, useImperativeHandle, useRef, type Ref } from "react";
+import { useImperativeHandle, useLayoutEffect, useRef, type Ref } from "react";
 
 import {
   autocompletion,
@@ -155,7 +155,7 @@ export function JsonEditor(props: {
   const onSaveRef = useLatestRef(props.onSave);
   const onCompletionOpenChangeRef = useLatestRef(props.onCompletionOpenChange);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     let completionOpen = false;
     const completionSource = jsonSchemaCompletionSource(() => schemaRef.current ?? null);
     const view = new EditorView({
