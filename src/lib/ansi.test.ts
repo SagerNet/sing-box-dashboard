@@ -19,6 +19,24 @@ describe("parseAnsi", () => {
     expect(segment.style).toEqual({ bold: true, color: [255, 33, 89] });
   });
 
+  it.each([
+    [1, [255, 33, 89]],
+    [9, [255, 33, 89]],
+    [16, [0, 0, 0]],
+    [31, [0, 102, 153]],
+    [208, [255, 102, 0]],
+    [231, [255, 255, 255]],
+    [232, [8, 8, 8]],
+    [255, [238, 238, 238]],
+  ])("parses 256-color foreground %i", (index, color) => {
+    expect(parseAnsi(`\x1b[38;5;${index}mid`)).toEqual([{ text: "id", style: { color } }]);
+  });
+
+  it("parses attributes around a 256-color foreground", () => {
+    const [segment] = parseAnsi("\x1b[1;38;5;208;4mid");
+    expect(segment.style).toEqual({ bold: true, color: [255, 102, 0], underline: true });
+  });
+
   it("replaces (not merges) the style on each escape, like the Apple client", () => {
     const [segment] = parseAnsi("\x1b[1m\x1b[31mred");
     expect(segment.style).toEqual({ color: [255, 33, 89] });

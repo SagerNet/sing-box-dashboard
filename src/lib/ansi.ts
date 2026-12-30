@@ -1,8 +1,7 @@
 // Mirrors ANSIColors.swift and Color+Extension.swift from sing-box-for-apple:
 // the same palette, the same style-replacement semantics (each escape
-// sequence replaces the current style instead of merging into it), the same
-// crude 38...125 color-cube approximation, and the same WCAG contrast
-// adjustment against the view background.
+// sequence replaces the current style instead of merging into it), and the
+// same WCAG contrast adjustment against the view background.
 
 export type Rgb = [number, number, number];
 
@@ -32,11 +31,24 @@ const CLIENT_COLORS: Record<string, Rgb> = {
 // eslint-disable-next-line no-control-regex
 const ANSI_PATTERN = /\x1b\[[;\d]*m/g;
 
+function indexedColor(index: number): Rgb {
+  if (index < 16) {
+    return CLIENT_COLORS[30 + (index % 8)];
+  }
+  if (index >= 232) {
+    const level = 8 + (index - 232) * 10;
+    return [level, level, level];
+  }
+  const value = index - 16;
+  return [Math.floor(value / 36) * 51, (Math.floor(value / 6) % 6) * 51, (value % 6) * 51];
+}
+
 function parseSequence(sequence: string): AnsiStyle | null {
   const codes = sequence.slice(2, -1).split(";").filter((code) => code !== "");
   const style: AnsiStyle = {};
   let hasAttribute = false;
-  for (const code of codes) {
+  for (let i = 0; i < codes.length; i++) {
+    const code = codes[i];
     if (code === "0") {
       return null;
     }
@@ -52,15 +64,10 @@ function parseSequence(sequence: string): AnsiStyle | null {
     } else if (CLIENT_COLORS[code]) {
       style.color = CLIENT_COLORS[code];
       hasAttribute = true;
-    } else {
-      const codeInt = Number(code);
-      if (Number.isInteger(codeInt) && codeInt >= 38 && codeInt <= 125) {
-        const adjusted = codeInt % 125;
-        const row = Math.floor(adjusted / 36);
-        const column = adjusted % 36;
-        style.color = [row * 51, Math.floor(column / 6) * 51, (column % 6) * 51];
-        hasAttribute = true;
-      }
+    } else if (code === "38" && codes[i + 1] === "5" && i + 2 < codes.length) {
+      style.color = indexedColor(Number(codes[i + 2]));
+      hasAttribute = true;
+      i += 2;
     }
   }
   return hasAttribute ? style : null;
